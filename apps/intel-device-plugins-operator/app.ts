@@ -9,7 +9,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
   await ns.helm(
-    "https://intel.github.io/helm-charts/intel-device-plugins-operator?version=0.37.1",
+    "https://intel.github.io/helm-charts/intel-device-plugins-operator?version=0.37.2",
     {
       values: {
         resources: { requests: { cpu: "100m", memory: "128Mi" }, limits: null },
