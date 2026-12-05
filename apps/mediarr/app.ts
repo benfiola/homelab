@@ -417,7 +417,7 @@ export const app: AppFunction = async (h) => {
   const scraparr = ns
     .deployment("scraparr", { securityContext: { uid: 1000, gid: 1000 } })
     .addContainer("scraparr", {
-      image: "ghcr.io/thecfu/scraparr:3.2.0",
+      image: "ghcr.io/thecfu/scraparr:3.2.1",
       containerPorts: { metrics: 7100 },
       env: {
         ...scrape("sonarr", 8989),
