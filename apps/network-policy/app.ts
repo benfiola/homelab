@@ -11,5 +11,6 @@ export const app: AppFunction = async (h) => {
     network?.(registry.network(name));
   }
 
-  h.namespace().add(...registry.objects());
+  const ns = h.namespace();
+  ns.add(...registry.objects());
 };

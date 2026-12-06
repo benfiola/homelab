@@ -99,11 +99,12 @@ describe("sources in typescript", () => {
       source: readFileSync(join(root, file), "utf-8"),
     }));
 
-  test("every helm chart is found, which needs it written as a url with ?version=", () => {
+  test("every helm chart is found, which needs it written as `ns.helm(` with a url and ?version=", () => {
     const missed: string[] = [];
     let charts = 0;
     for (const { file, source } of sources) {
-      const calls = [...source.matchAll(/\bns\.helm\(/g)].length;
+      // any .helm( call, so a chart called on something other than `ns` is counted and missed
+      const calls = [...source.matchAll(/\.helm\(/g)].length;
       const matched = found(file, source, (m) =>
         m.matchStrings.some((s) => s.includes("ns\\.helm\\(")),
       ).length;
@@ -117,11 +118,11 @@ describe("sources in typescript", () => {
   });
 
   // a manifest url given to kustomize is found as a versioned url instead (below)
-  test("every upstream kustomize overlay is found, which needs it pinned with ?ref=", () => {
+  test("every upstream kustomize overlay is found, which needs it written as `ns.kustomize(` pinned with ?ref=", () => {
     const missed: string[] = [];
     for (const { file, source } of sources) {
-      const calls = [...source.matchAll(/\bns\.kustomize\(\s*"(?!https:)/g)]
-        .length;
+      // any .kustomize( call, so an overlay called on something other than `ns` is counted and missed
+      const calls = [...source.matchAll(/\.kustomize\(\s*"(?!https:)/g)].length;
       const matched = found(file, source, (m) =>
         m.matchStrings.some((s) => s.includes("ns\\.kustomize")),
       ).length;

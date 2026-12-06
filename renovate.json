@@ -141,6 +141,14 @@
       "groupName": "cilium"
     },
     {
+      "description": "GROUPING: the intel device plugins operator configures the gpu plugin's DaemonSet for its own release, so the operator chart and the gpu plugin chart move together.",
+      "matchDepNames": [
+        "intel-device-plugins-operator",
+        "intel-device-plugins-gpu"
+      ],
+      "groupName": "intel-device-plugins"
+    },
+    {
       "description": "GROUPING: the snapshot controller and the snapshot crds come from the same release.",
       "matchDepNames": [
         "kubernetes-csi/external-snapshotter",
