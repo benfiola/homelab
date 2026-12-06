@@ -93,7 +93,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
   await ns.helm(
-    "https://prometheus-community.github.io/helm-charts/kube-state-metrics?version=9.1.0",
+    "https://prometheus-community.github.io/helm-charts/kube-state-metrics?version=9.1.1",
     {
       values: {
         prometheus: { monitor: { enabled: true, http: { honorLabels: true } } },
