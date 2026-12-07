@@ -98,7 +98,7 @@
     },
     {
       "customType": "regex",
-      "description": "pinned tools in pins.json released from github with a 'v' prefix (hubble). kubectl and talosctl are deliberately not tracked: they follow the cluster version, which is upgraded by hand.",
+      "description": "pinned tools in pins.json released from github with a 'v' prefix (hubble). kubectl and talosctl follow the cluster version, and have rules of their own (below).",
       "managerFilePatterns": ["/^pins\\.json$/"],
       "matchStrings": [
         "\"version\": \"(?<currentValue>[^\"]+)\",\\s*\"url\": \"https://github\\.com/(?<depName>cilium/hubble)/releases/download/v"
@@ -115,9 +115,61 @@
       ],
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^bws-v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "the cluster's versions, marked by a `# renovate: depName=<github repo>` comment on the line before: the talos installer image of each profile, and the kubernetes version",
+      "managerFilePatterns": [
+        "/^talos/profiles/[^/]+\\.yaml$/",
+        "/^talos/cluster\\.yaml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate: depName=(?<depName>\\S+)[^\\n]*\\n\\s*(?:image: [^\\s:]+:v|kubernetes: )(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "talosctl in pins.json, which follows the talos version",
+      "managerFilePatterns": ["/^pins\\.json$/"],
+      "matchStrings": [
+        "\"version\": \"(?<currentValue>[^\"]+)\",\\s*\"url\": \"https://github\\.com/(?<depName>siderolabs/talos)/releases/download/v"
+      ],
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "kubectl in pins.json, which follows the kubernetes version",
+      "managerFilePatterns": ["/^pins\\.json$/"],
+      "matchStrings": [
+        "\"(?<depName>kubectl)\": \\{\\s*\"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "kubernetes/kubernetes",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "packageRules": [
+    {
+      "description": "CLUSTER: talos and kubernetes require manual upgrades, but PRs are useful to indicate that updates are available.",
+      "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
+      "separateMinorPatch": true,
+      "prBodyNotes": [
+        "ℹ️ Merging changes no node. After merging, upgrade by hand: `just talos ctl upgrade -n <node>` (talos, one node at a time) or `just talos ctl upgrade-k8s` (kubernetes). Check the talos support matrix before a kubernetes minor upgrade."
+      ]
+    },
+    {
+      "description": "GROUPING: the talos installer images and talosctl move together.",
+      "matchPackageNames": ["siderolabs/talos"],
+      "groupName": "talos"
+    },
+    {
+      "description": "GROUPING: the kubernetes version and kubectl move together.",
+      "matchPackageNames": ["kubernetes/kubernetes"],
+      "groupName": "kubernetes"
+    },
     {
       "description": "PR NOTE: pins.json holds download hashes that renovate cannot compute.",
       "matchFileNames": ["pins.json"],

@@ -210,3 +210,43 @@ describe("images in typescript", () => {
     );
   });
 });
+
+// the cluster is upgraded by hand, but its renovate prs are the signal that a release exists
+describe("the cluster's versions", () => {
+  const versions = (file: string) => {
+    const source = readFileSync(join(root, file), "utf-8");
+    const hits: string[] = [];
+    for (const manager of managersFor(file)) {
+      for (const matchString of manager.matchStrings) {
+        for (const m of source.matchAll(new RegExp(matchString, "g"))) {
+          hits.push(m.groups!.depName);
+        }
+      }
+    }
+    return hits;
+  };
+
+  test("every profile's talos installer image is found", () => {
+    const profiles = readdirSync(join(root, "talos/profiles")).filter((f) =>
+      f.endsWith(".yaml"),
+    );
+    assert.ok(profiles.length > 0);
+    for (const profile of profiles) {
+      assert.deepEqual(
+        versions(`talos/profiles/${profile}`),
+        ["siderolabs/talos"],
+        `${profile}: mark its image with '# renovate: depName=siderolabs/talos'`,
+      );
+    }
+  });
+
+  test("the kubernetes version is found", () => {
+    assert.deepEqual(versions("talos/cluster.yaml"), ["kubernetes/kubernetes"]);
+  });
+
+  test("talosctl and kubectl in pins.json are found", () => {
+    const hits = versions("pins.json");
+    assert.ok(hits.includes("siderolabs/talos"), "talosctl");
+    assert.ok(hits.includes("kubectl"), "kubectl");
+  });
+});

@@ -34,13 +34,13 @@
     }
   },
   "talosctl": {
-    "version": "1.14.4",
+    "version": "1.14.7",
     "url": "https://github.com/siderolabs/talos/releases/download/v${version}/talosctl-linux-${arch}",
     "checksum": "https://github.com/siderolabs/talos/releases/download/v${version}/sha256sum.txt",
     "unpack": "none",
     "hashes": {
-      "amd64": "sha256-Cmnj+baCxc2ES3ja4wX2BWzrhsX8xpE9zqeMUn7ZfO4=",
-      "arm64": "sha256-pEMPrYG43FTZng3Ht+pdB0G5NkW8YSy+rfEoVcTsYLs="
+      "amd64": "sha256-gj3rhuINefCNAAsmbmPkv/x3LugDZM5AW61WWbys+xg=",
+      "arm64": "sha256-tVN8nlmrYMdjvumrR2v5NuzUAHmf9nDh8ejhkYL4Izo="
     }
   }
 }
