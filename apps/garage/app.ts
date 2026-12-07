@@ -30,7 +30,37 @@ export const app: AppFunction = (h) => {
       security: {
         allowInsecureSecretPermissions: true,
       },
+      zoneFrom: { nodeLabel: "kubernetes.io/hostname" },
       storage: {
+        affinity: {
+          podAntiAffinity: {
+            requiredDuringSchedulingIgnoredDuringExecution: [
+              {
+                labelSelector: {
+                  matchLabels: { "app.kubernetes.io/name": "garage" },
+                },
+                topologyKey: "kubernetes.io/hostname",
+              },
+            ],
+          },
+          // do not schedule on shiba until crashes are resolved
+          nodeAffinity: {
+            requiredDuringSchedulingIgnoredDuringExecution: {
+              nodeSelectorTerms: [
+                {
+                  matchExpressions: [
+                    {
+                      key: "kubernetes.io/hostname",
+                      operator: "NotIn",
+                      values: ["shiba"],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        podDisruptionBudget: { enabled: true, maxUnavailable: 1 },
         containerSecurityContext: security.container,
         replicas: 3,
         securityContext: security.pod,
