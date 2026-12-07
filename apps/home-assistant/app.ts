@@ -19,6 +19,7 @@ export const app: AppFunction = (h) => {
       "dashboard-lights.yaml",
       "dashboard-thermostat.yaml",
       "scripts.yaml",
+      "templates.yaml",
     ),
   );
 

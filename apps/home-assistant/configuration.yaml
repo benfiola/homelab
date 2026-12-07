@@ -43,3 +43,4 @@ prometheus:
 zeroconf: {}
 automation: !include automations.yaml
 script: !include scripts.yaml
+template: !include templates.yaml

@@ -9,11 +9,13 @@
         - camera.front_yard_camera
         - camera.garage_camera
         - camera.porch_camera
+      cooldown:
+        minutes: 2
       motion_sensors:
-        - binary_sensor.doorbell_camera_all_occupancy
-        - binary_sensor.front_yard_camera_all_occupancy
-        - binary_sensor.garage_camera_all_occupancy
-        - binary_sensor.porch_camera_all_occupancy
+        - binary_sensor.doorbell_camera_alert
+        - binary_sensor.front_yard_camera_alert
+        - binary_sensor.garage_camera_alert
+        - binary_sensor.porch_camera_alert
       store_in_timeline: true
       provider: 01M0V0BMHXM06RSR67WFW76F9R
       notify_device:
@@ -21,6 +23,7 @@
       preview_mode: Live Preview
       analysis_mode: Live Preview
       tap_navigate: /frigate
+      trigger_state: unused
       model: model
 - id: "2"
   alias: Frigate (jfiola-iphone)
