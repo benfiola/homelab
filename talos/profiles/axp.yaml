@@ -13,11 +13,12 @@ imageConfig:
     customization:
       systemExtensions:
         officialExtensions:
+          - siderolabs/amd-ucode
           - siderolabs/drbd
           - siderolabs/nvidia-container-toolkit-lts
           - siderolabs/nvidia-open-gpu-kernel-modules-lts
 # renovate-pinned: depName=talos-installer reason=cluster upgrades are performed manually with talosctl
-image: factory.talos.dev/metal-installer/79770bff8ecabad8e2f0bc8ef58f121a41af55e31e4e4ec2b3b0d1d00b10cb1d:v1.14.4
+image: factory.talos.dev/metal-installer/b0032f3bc8c110f9b434d17a0da7310580b2f29e323317beb5eba4aa5eb363ea:v1.14.4
 machineConfig:
   machine:
     kernel:
