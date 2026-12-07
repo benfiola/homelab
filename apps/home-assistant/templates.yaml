@@ -13,6 +13,6 @@
     state: "{{ is_state('sensor.garage_camera_review_status', 'ALERT') }}"
     availability: "{{ has_value('sensor.garage_camera_review_status') }}"
   - name: Porch Camera Alert
-      unique_id: porch_camera_alert
-      state: "{{ is_state('sensor.porch_camera_review_status', 'ALERT') }}"
-      availability: "{{ has_value('sensor.porch_camera_review_status') }}"
+    unique_id: porch_camera_alert
+    state: "{{ is_state('sensor.porch_camera_review_status', 'ALERT') }}"
+    availability: "{{ has_value('sensor.porch_camera_review_status') }}"
