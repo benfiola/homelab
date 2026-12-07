@@ -180,20 +180,12 @@ mqtt:
   password: "{FRIGATE_MQTT_PASSWORD}"
 objects:
   track:
-    - backpack
-    - bicycle
     - bird
-    - bus
     - car
     - cat
     - dog
-    - handbag
-    - hat
     - motorcycle
     - person
-    - skateboard
-    - suitcase
-    - umbrella
 record:
   enabled: true
   continuous:
