@@ -14,7 +14,7 @@
         - binary_sensor.front_yard_camera_all_occupancy
         - binary_sensor.garage_camera_all_occupancy
         - binary_sensor.porch_camera_all_occupancy
-      store_in_timeline: false
+      store_in_timeline: true
       provider: 01M0V0BMHXM06RSR67WFW76F9R
       notify_device:
         - 499b68b6806d7572d381e2b55e5b1eea
