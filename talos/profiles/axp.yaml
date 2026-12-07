@@ -11,6 +11,9 @@ imageConfig:
   filename: metal-amd64.iso
   schematic:
     customization:
+      extraKernelArgs:
+        # temporary for 'debug-shiba-crash' app
+        - netconsole=@192.168.32.6/38:05:25:34:71:80,6666@192.168.32.5/
       systemExtensions:
         officialExtensions:
           - siderolabs/amd-ucode
@@ -18,7 +21,7 @@ imageConfig:
           - siderolabs/nvidia-container-toolkit-lts
           - siderolabs/nvidia-open-gpu-kernel-modules-lts
 # renovate-pinned: depName=talos-installer reason=cluster upgrades are performed manually with talosctl
-image: factory.talos.dev/metal-installer/b0032f3bc8c110f9b434d17a0da7310580b2f29e323317beb5eba4aa5eb363ea:v1.14.4
+image: factory.talos.dev/metal-installer/0c45264fd4c8d9031f83bfc68f6655005934d35aa8b409e5c36d2f0e3cc39bb5:v1.14.4
 machineConfig:
   machine:
     kernel:
