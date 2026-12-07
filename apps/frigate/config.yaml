@@ -1,6 +1,9 @@
 cameras:
   doorbell_camera:
     enabled: true
+    detect:
+      width: 640
+      height: 480
     ffmpeg:
       inputs:
         - path: rtsp://localhost:8554/doorbell_camera_sub
@@ -38,6 +41,9 @@ cameras:
       improve_contrast: true
   front_yard_camera:
     enabled: true
+    detect:
+      width: 1920
+      height: 536
     ffmpeg:
       inputs:
         - path: rtsp://localhost:8554/front_yard_camera_sub
@@ -62,6 +68,9 @@ cameras:
       improve_contrast: true
   garage_camera:
     enabled: true
+    detect:
+      width: 1920
+      height: 536
     ffmpeg:
       inputs:
         - path: rtsp://localhost:8554/garage_camera_sub
@@ -93,6 +102,9 @@ cameras:
       improve_contrast: true
   porch_camera:
     enabled: true
+    detect:
+      width: 640
+      height: 360
     ffmpeg:
       inputs:
         - path: rtsp://localhost:8554/porch_camera_sub
@@ -136,6 +148,8 @@ detectors:
     type: openvino
     device: GPU
 ffmpeg:
+  # decode on cpu - vaapi pipeline crashes every few minutes per camera
+  hwaccel_args: []
   input_args: preset-rtsp-restream
 genai:
   provider: openai
