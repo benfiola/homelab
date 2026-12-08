@@ -17,7 +17,6 @@ const profile: Profile = {
   },
   image: "installer:v1",
   imageConfig: { filename: "metal.iso", schematic: {} },
-  machineConfig: { machine: { kernel: { modules: [{ name: "extra" }] } } },
 };
 const node: Node = {
   name: "a",
@@ -31,7 +30,17 @@ const talos: Talos = {
   cluster: { name: "c", endpoint: "example.com", kubernetes: "1.36.5" },
   nodes: [node],
   profiles: { hw: profile },
-  documents: [{ machine: { kernel: { modules: [{ name: "base" }] } } }],
+  config: {
+    all: [{ machine: { kernel: { modules: [{ name: "base" }] } } }],
+    role: {
+      controlplane: [{ apiVersion: "v1alpha1", kind: "ControlPlaneOnly" }],
+      worker: [{ machine: { kernel: { modules: [{ name: "role" }] } } }],
+    },
+    profile: {
+      hw: [{ machine: { kernel: { modules: [{ name: "extra" }] } } }],
+      other: [{ apiVersion: "v1alpha1", kind: "OtherOnly" }],
+    },
+  },
 };
 
 describe("nodeDocuments", () => {
@@ -82,13 +91,30 @@ describe("machineConfig", () => {
     { apiVersion: "v1alpha1", kind: "HostnameConfig", auto: "stable" },
   ];
 
-  test("merges what is generated, the configuration of every node, the profile's, then the node's", () => {
+  test("merges what is generated, the configuration of every node, its role's, the profile's, then the node's", () => {
     const docs = machineConfig(talos, node, generated);
     assert.deepEqual(
       docs[0].machine.kernel.modules.map((m: any) => m.name),
-      ["gen", "base", "extra"],
+      ["gen", "base", "role", "extra"],
     );
     assert.equal(docs[0].machine.type, "worker");
+  });
+
+  test("gets only the documents of its own role and profile", () => {
+    const docs = machineConfig(talos, node, generated);
+    assert.ok(!docs.some((d) => d.kind === "ControlPlaneOnly"));
+    assert.ok(!docs.some((d) => d.kind === "OtherOnly"));
+    const cp = machineConfig(talos, { ...node, role: "controlplane" }, generated);
+    assert.ok(cp.some((d) => d.kind === "ControlPlaneOnly"));
+  });
+
+  test("a profile without configuration of its own is fine", () => {
+    const bare = { ...talos, profiles: { bare: { ...profile, name: "bare" } } };
+    const docs = machineConfig(bare, { ...node, profile: "bare" }, generated);
+    assert.deepEqual(
+      docs[0].machine.kernel.modules.map((m: any) => m.name),
+      ["gen", "base", "role"],
+    );
   });
 
   test("what is derived from the node wins over what is generated", () => {
@@ -121,6 +147,18 @@ describe("merge", () => {
     assert.equal(merge("a", "b"), "b");
     assert.deepEqual(merge({ a: 1 }, "b"), "b");
     assert.deepEqual(merge([1], { a: 1 }), { a: 1 });
+  });
+
+  test("removes a key whose value is `$patch: delete`, unless something comes after it", () => {
+    assert.deepEqual(
+      merge({ a: 1, b: { c: 1 } }, { b: { $patch: "delete" } }),
+      { a: 1 },
+    );
+    assert.deepEqual(
+      merge({ b: 1 }, { b: { $patch: "delete" } }, { b: 2 }),
+      { b: 2 },
+    );
+    assert.deepEqual(merge({ a: 1 }, { b: { $patch: "delete" } }), { a: 1 });
   });
 
   test("ignores values that are missing", () => {
@@ -179,6 +217,14 @@ describe("mergeDocuments", () => {
   test("merges documents with the same apiVersion, kind and name", () => {
     const merged = mergeDocuments([dhcp({ a: 1 })], [dhcp({ b: 2 })]);
     assert.deepEqual(merged, [dhcp({ a: 1, b: 2 })]);
+  });
+
+  test("a document with `$patch: delete` removes the same document, and is not kept itself", () => {
+    const merged = mergeDocuments(
+      [dhcp(), dhcp({ name: "eno2" })],
+      [dhcp({ $patch: "delete" }), dhcp({ name: "eno3", $patch: "delete" })],
+    );
+    assert.deepEqual(merged, [dhcp({ name: "eno2" })]);
   });
 
   test("appends documents that differ in any of the three", () => {

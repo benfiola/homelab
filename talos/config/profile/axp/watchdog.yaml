@@ -1,0 +1,5 @@
+# reset the machine if hung
+apiVersion: v1alpha1
+kind: WatchdogTimerConfig
+device: /dev/watchdog0
+timeout: 5m

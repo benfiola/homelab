@@ -20,9 +20,11 @@ const files = {
     "nodes:\n  - { name: a, profile: hw, role: controlplane, interface: eno1 }\n  - { name: b, profile: hw, role: worker, interface: eno2, enabled: false }\n",
   "profiles/hw.yaml":
     "disks:\n  SYSTEM: { device: /dev/sda }\nimage: example/installer:v1\nimageConfig:\n  filename: metal.iso\n  schematic: {}\n",
-  "config/one.yaml":
+  "config/all/one.yaml":
     "machine: { a: 1 }\n---\napiVersion: v1alpha1\nkind: Extra\nname: x\n",
-  "config/two.yaml": "cluster: { b: 2 }\n",
+  "config/all/two.yaml": "cluster: { b: 2 }\n",
+  "config/role/controlplane/cp.yaml": "apiVersion: v1alpha1\nkind: OnlyCp\n",
+  "config/profile/hw/hw.yaml": "apiVersion: v1alpha1\nkind: OnlyHw\n",
 };
 
 const workspace = (overrides: Record<string, string | null> = {}) => {
@@ -47,7 +49,41 @@ describe("loadTalos", () => {
     assert.equal(talos.nodes.length, 2);
     assert.equal(talos.profiles.hw.disks.SYSTEM.device, "/dev/sda");
     assert.equal(talos.profiles.hw.image, "example/installer:v1");
-    assert.equal(talos.documents.length, 3);
+    assert.equal(talos.config.all.length, 3);
+  });
+
+  test("reads the documents of each role and profile from their own directory, which may be missing", () => {
+    const { config } = loadTalos(workspace());
+    assert.deepEqual(config.role, {
+      controlplane: [{ apiVersion: "v1alpha1", kind: "OnlyCp" }],
+      worker: [],
+    });
+    assert.deepEqual(config.profile, {
+      hw: [{ apiVersion: "v1alpha1", kind: "OnlyHw" }],
+    });
+  });
+
+  test("reads a directory's files in name order", () => {
+    const { config } = loadTalos(
+      workspace({ "config/all/0.yaml": "apiVersion: v1alpha1\nkind: First\n" }),
+    );
+    assert.equal(config.all[0].kind, "First");
+  });
+
+  test("refuses anything in config/ that isn't where it belongs", () => {
+    for (const [path, message] of [
+      ["config/stray.yaml", /config\/ has only all\/, role\/<role>\/ and profile\/<profile>\//],
+      ["config/role/master/x.yaml", /not a role \(have: controlplane, worker\)/],
+      ["config/profile/nope/x.yaml", /not a profile \(have: hw\)/],
+      ["config/all/notes.txt", /only \.yaml files/],
+      ["config/all/nested/x.yaml", /only \.yaml files/],
+    ] as const) {
+      assert.throws(
+        () => loadTalos(workspace({ [path]: "a: 1\n" })),
+        message,
+        path,
+      );
+    }
   });
 
   test("a node's hostname is its name under the cluster endpoint, and it is enabled unless said otherwise", () => {

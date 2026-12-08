@@ -196,6 +196,17 @@ just talos ctl -n node-1,node-2 reset --reboot --system-labels-to-wipe=EPHEMERAL
 
 Edit `talos/`, check what a node would get, and apply it to the nodes you name (or all enabled ones). This does not upgrade Talos or Kubernetes.
 
+| Path                        | What it holds                                         |
+| --------------------------- | ----------------------------------------------------- |
+| `cluster.yaml`              | the cluster's name, endpoint and Kubernetes version   |
+| `nodes.yaml`                | each node's role, profile and network interface       |
+| `profiles/<profile>.yaml`   | a kind of machine: its disks and installer image      |
+| `config/all/`               | machine configuration documents for every node        |
+| `config/role/<role>/`       | ...for the nodes of a role (`controlplane`, `worker`) |
+| `config/profile/<profile>/` | ...for the nodes of a profile                         |
+
+A node's configuration is what `talosctl gen config` generates for its role, with `config/all/`, then its role's directory, then its profile's merged over it in that order, and last what follows from the node itself: its hostname, DHCP interface, and volumes for its profile's disks. Documents merge by `apiVersion`, `kind` and `name`, and files within a directory in name order. `$patch: delete` removes a document or key, as in a Talos config patch: `config/role/controlplane/` uses it to drop Flannel and the control-plane taint. Anything else in `config/` is an error.
+
 ```sh
 just talos config samoyed
 just talos apply samoyed

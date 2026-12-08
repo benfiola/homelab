@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "../schema.ts";
 import { parseDocuments, readYaml } from "../yaml.ts";
@@ -17,8 +17,7 @@ export interface Disk {
   size?: string;
 }
 
-// what a kind of machine needs: how its disks are used, the image it installs, and any
-// machine configuration that only applies to it
+// a kind of machine: how its disks are used, and the image it installs
 export interface Profile {
   name: string;
   disks: Record<string, Disk>;
@@ -26,10 +25,17 @@ export interface Profile {
   image: string;
   // what the image factory builds that image from
   imageConfig: { filename: string; schematic: Obj };
-  machineConfig?: Obj;
 }
 
-export type Role = "controlplane" | "worker";
+export const roles = ["controlplane", "worker"] as const;
+export type Role = (typeof roles)[number];
+
+// machine configuration documents, by the nodes they apply to (see loadTalos)
+export interface Config {
+  all: Obj[];
+  role: Record<Role, Obj[]>;
+  profile: Record<string, Obj[]>;
+}
 
 export interface Node {
   name: string;
@@ -45,8 +51,7 @@ export interface Talos {
   cluster: Cluster;
   nodes: Node[];
   profiles: Record<string, Profile>;
-  // machine configuration documents every node gets
-  documents: Obj[];
+  config: Config;
 }
 
 const cluster = z.strictObject({
@@ -67,7 +72,6 @@ const profile = z
       filename: z.string().min(1),
       schematic: z.record(z.string(), z.any()).default({}),
     }),
-    machineConfig: z.record(z.string(), z.any()).optional(),
   })
   .refine((p) => p.disks.SYSTEM?.device, {
     path: ["disks", "SYSTEM", "device"],
@@ -80,7 +84,7 @@ const nodes = z.strictObject({
       z.strictObject({
         name: z.string().min(1),
         profile: z.string().min(1),
-        role: z.enum(["controlplane", "worker"]),
+        role: z.enum(roles),
         interface: z.string().min(1),
         enabled: z.boolean().default(true),
       }),
@@ -93,11 +97,64 @@ const yamlFiles = (dir: string) =>
     .filter((name) => /\.ya?ml$/.test(name))
     .sort();
 
+// the machine configuration documents in config/, by the nodes they apply to. anything else there is
+// an error, not something to skip
+const loadConfig = (
+  dir: string,
+  profiles: string[],
+): Config => {
+  // in name order, so that documents merge in the order their files sort
+  const children = (path: string) =>
+    existsSync(path)
+      ? readdirSync(path, { withFileTypes: true }).sort((a, b) =>
+          a.name.localeCompare(b.name),
+        )
+      : [];
+  const documents = (path: string) =>
+    children(path).flatMap((entry) => {
+      if (!entry.isFile() || !/\.ya?ml$/.test(entry.name)) {
+        throw new Error(
+          `${join(path, entry.name)}: only .yaml files of machine configuration documents go here`,
+        );
+      }
+      return parseDocuments(readFileSync(join(path, entry.name), "utf-8"));
+    });
+  const named = (path: string, allowed: readonly string[], what: string) => {
+    const found: Record<string, Obj[]> = {};
+    for (const entry of children(path)) {
+      if (!entry.isDirectory() || !allowed.includes(entry.name)) {
+        throw new Error(
+          `${join(path, entry.name)}: not a ${what} (have: ${allowed.join(", ")})`,
+        );
+      }
+      found[entry.name] = documents(join(path, entry.name));
+    }
+    return found;
+  };
+  for (const entry of children(dir)) {
+    if (!entry.isDirectory() || !["all", "role", "profile"].includes(entry.name)) {
+      throw new Error(
+        `${join(dir, entry.name)}: config/ has only all/, role/<role>/ and profile/<profile>/`,
+      );
+    }
+  }
+  const role = named(join(dir, "role"), roles, "role");
+  return {
+    all: documents(join(dir, "all")),
+    role: { controlplane: role.controlplane ?? [], worker: role.worker ?? [] },
+    profile: named(join(dir, "profile"), profiles, "profile"),
+  };
+};
+
 // the talos configuration in a directory:
-//   cluster.yaml     name, endpoint, kubernetes version
-//   nodes.yaml       the nodes
-//   profiles/*.yaml  one file per kind of machine, named for it
-//   config/*.yaml    machine configuration documents for every node
+//   cluster.yaml             name, endpoint, kubernetes version
+//   nodes.yaml               the nodes: their role and profile
+//   profiles/<profile>.yaml  a kind of machine: its disks and installer image
+//   config/                  machine configuration documents, merged over what talos generates in
+//                            this order (see machineConfig):
+//     all/                     1. every node's
+//     role/<role>/             2. those of the nodes of a role (controlplane, worker)
+//     profile/<profile>/       3. those of the nodes of a profile
 export const loadTalos = (dir: string): Talos => {
   const cluster_ = readYaml(join(dir, "cluster.yaml"), cluster);
 
@@ -125,9 +182,7 @@ export const loadTalos = (dir: string): Talos => {
     throw new Error(`${nodesPath}: node names must be unique`);
   }
 
-  const documents = yamlFiles(join(dir, "config")).flatMap((file) =>
-    parseDocuments(readFileSync(join(dir, "config", file), "utf-8")),
-  );
+  const config = loadConfig(join(dir, "config"), Object.keys(profiles));
 
-  return { cluster: cluster_, nodes: nodes_, profiles, documents };
+  return { cluster: cluster_, nodes: nodes_, profiles, config };
 };

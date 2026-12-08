@@ -1,0 +1,6 @@
+# keep time from the router (its address on the infrastructure vlan)
+apiVersion: v1alpha1
+kind: TimeSyncConfig
+ntp:
+  servers:
+    - 192.168.32.1

@@ -1,0 +1,18 @@
+# drbd kernel modules (piraeus)
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: dm_mod
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: dm_thin_pool
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: drbd
+parameters:
+  - usermode_helper=disabled
+---
+apiVersion: v1alpha1
+kind: KernelModuleConfig
+name: drbd_transport_tcp

@@ -21,7 +21,7 @@ const talos: Talos = {
   cluster: { name: "c", endpoint: "example.com", kubernetes: "1.36.5" },
   nodes: [node("a", "x"), node("b", "x"), node("c", "y")],
   profiles: { x: hw("image-x"), y: hw("image-y") },
-  documents: [],
+  config: { all: [], role: { controlplane: [], worker: [] }, profile: {} },
 };
 
 describe("translateArguments", () => {

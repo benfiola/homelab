@@ -1,0 +1,10 @@
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  # ensure the scheduler leaves buffer for system/kube workloads
+  systemReserved:
+    cpu: "250m"
+    memory: "512Mi"
+  kubeReserved:
+    cpu: "250m"
+    memory: "512Mi"

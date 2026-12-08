@@ -15,15 +15,22 @@ const sameDocument = (a: Obj, b: Obj) =>
 const sameEntry = (a: unknown, b: unknown) =>
   isRecord(a) && isRecord(b) && a.name !== undefined && a.name === b.name;
 
+// `$patch: delete`, as in talos' own patches: a document (or named entry) that has it removes the
+// one it is the same as, and a value that is `{ $patch: delete }` removes its key
+const isDelete = (value: unknown) =>
+  isRecord(value) && value.$patch === "delete";
+
 const mergeList = (
   lists: unknown[][],
   same: (a: any, b: any) => boolean,
 ): unknown[] => {
-  const merged: unknown[] = [...lists[0]];
+  const merged: unknown[] = lists[0].filter((item) => !isDelete(item));
   for (const list of lists.slice(1)) {
     for (const item of list) {
       const index = merged.findIndex((existing) => same(existing, item));
-      if (index >= 0) {
+      if (isDelete(item)) {
+        if (index >= 0) merged.splice(index, 1);
+      } else if (index >= 0) {
         merged[index] = merge(merged[index], item);
       } else if (isRecord(item) || !merged.includes(item)) {
         merged.push(item);
@@ -37,16 +44,21 @@ const mergeList = (
 //  - mappings merge key by key
 //  - lists merge entry by entry, where entries with the same name are one entry (and the
 //    list of documents merges by document identity, see sameDocument)
+//  - `{ $patch: delete }` removes what is before it (see isDelete)
 //  - anything else is replaced
 export const merge = (...values: unknown[]): any => {
-  const defined = values.filter((v) => v !== undefined);
+  const deleted = values.findLastIndex(isDelete);
+  const defined = values
+    .slice(deleted + 1)
+    .filter((v) => v !== undefined);
   if (defined.length > 0 && defined.every(Array.isArray)) {
     return mergeList(defined as unknown[][], sameEntry);
   }
   if (defined.length > 0 && defined.every(isRecord)) {
     const merged: Obj = {};
     for (const key of new Set(defined.flatMap((v) => Object.keys(v)))) {
-      merged[key] = merge(...defined.map((v) => v[key]));
+      const value = merge(...defined.map((v) => v[key]));
+      if (value !== undefined) merged[key] = value;
     }
     return merged;
   }
@@ -89,8 +101,12 @@ export const nodeDocuments = (node: Node, profile: Profile): Obj[] => [
   ...volumes(profile),
 ];
 
-// a node's machine configuration, as documents: what `talosctl gen config` generates for its role,
-// then the configuration every node gets, its profile's, and what is derived from the node
+// a node's machine configuration, as documents, each merged over the ones before it:
+//   1. what `talosctl gen config` generates for its role
+//   2. config/all/, what every node gets
+//   3. config/role/<role>/, its role's
+//   4. config/profile/<profile>/, its profile's
+//   5. what is derived from the node: its address, its name, and volumes for its profile's disks
 export const machineConfig = (
   talos: Talos,
   node: Node,
@@ -99,8 +115,9 @@ export const machineConfig = (
   const profile = talos.profiles[node.profile];
   return mergeDocuments(
     generated,
-    talos.documents,
-    profile.machineConfig ? [profile.machineConfig] : [],
+    talos.config.all,
+    talos.config.role[node.role],
+    talos.config.profile[node.profile] ?? [],
     nodeDocuments(node, profile),
   );
 };

@@ -19,11 +19,3 @@ imageConfig:
           - siderolabs/nvidia-open-gpu-kernel-modules-lts
 # renovate: depName=siderolabs/talos
 image: factory.talos.dev/metal-installer/b0032f3bc8c110f9b434d17a0da7310580b2f29e323317beb5eba4aa5eb363ea:v1.14.7
-machineConfig:
-  machine:
-    kernel:
-      modules:
-        - name: nvidia
-        - name: nvidia_uvm
-        - name: nvidia_drm
-        - name: nvidia_modeset

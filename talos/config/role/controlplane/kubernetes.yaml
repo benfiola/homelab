@@ -1,0 +1,37 @@
+# allow workloads on the control plane
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete
+---
+apiVersion: v1alpha1
+kind: KubeAdmissionControlConfig
+name: PodSecurity
+configuration:
+  defaults:
+    audit: restricted
+    enforce: restricted
+    warn: restricted
+---
+apiVersion: v1alpha1
+kind: KubeControllerManagerConfig
+extraArgs:
+  # allow remote-node workloads to access server (monitoring)
+  bind-address: 0.0.0.0
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+extraArgs:
+  # allow remote-node workloads to access server (monitoring)
+  bind-address: 0.0.0.0
+---
+# disable kube-proxy (cilium)
+apiVersion: v1alpha1
+kind: KubeProxyConfig
+enabled: false
+---
+# disable the default cni (cilium)
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+$patch: delete

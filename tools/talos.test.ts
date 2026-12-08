@@ -7,6 +7,7 @@ import { after, describe, test } from "node:test";
 import { loadTalos } from "./lib/talos/config.ts";
 import { render } from "./talos.ts";
 import { hasCommand } from "./lib/testing.ts";
+import { toYaml } from "./lib/yaml.ts";
 
 const hasTalosctl = hasCommand("talosctl");
 
@@ -50,8 +51,9 @@ describe(
     test("every node gets the shared configuration, and its profile's", async () => {
       const configs = await render(talos, talos.nodes, secrets);
       for (const node of talos.nodes) {
-        const [machine] = configs[node.name];
-        const modules = machine.machine.kernel.modules.map((m: any) => m.name);
+        const modules = configs[node.name]
+          .filter((d) => d.kind === "KernelModuleConfig")
+          .map((d) => d.name);
         assert.ok(modules.includes("drbd"), `${node.name}: shared drbd module`);
         assert.equal(
           modules.includes("nvidia"),
@@ -81,6 +83,23 @@ describe(
           configs[node.name].some((d) => d.kind === "KubeAPIServerConfig"),
           node.role === "controlplane",
         );
+      }
+    });
+
+    test("every node's configuration is one talos accepts", async () => {
+      const configs = await render(talos, talos.nodes, secrets);
+      for (const node of talos.nodes) {
+        const file = join(dir, `${node.name}.yaml`);
+        writeFileSync(file, toYaml(configs[node.name]));
+        try {
+          execFileSync(
+            "talosctl",
+            ["validate", "--mode", "metal", "--config", file],
+            { stdio: "pipe" },
+          );
+        } catch (e: any) {
+          assert.fail(`${node.name}: ${e.stderr ?? e.stdout ?? e}`);
+        }
       }
     });
   },
