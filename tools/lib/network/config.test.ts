@@ -247,6 +247,10 @@ describe("an access point", () => {
     has("hostname=ap.one");
   });
 
+  test("sets the channel given for a band, and leaves the other to the access point", () => {
+    has("channel2g=auto channel5g=36");
+  });
+
   test("bridges the vlans it carries, not the ones it doesn't", () => {
     has("set network.@device[-1].name='br-home'");
     has("set network.@device[-1].ports='br-trunk.24'");

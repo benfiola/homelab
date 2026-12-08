@@ -66,7 +66,20 @@ export interface Device {
   vlans: string[];
   // the vlan of a disabled port
   unused?: string;
+  // openwrt: the channel of each radio, chosen by the access point where not given
+  channels: { "2g"?: number; "5g"?: number };
 }
+
+// the channels an access point's radios may be set to: those of the US (its country), and on 5ghz
+// only those in an 80mhz block (its width), which leaves out 165
+export const channels = {
+  "2g": Array.from({ length: 11 }, (_, i) => i + 1),
+  "5g": [
+    ...[36, 40, 44, 48, 52, 56, 60, 64],
+    ...Array.from({ length: 12 }, (_, i) => 100 + i * 4),
+    ...[149, 153, 157, 161],
+  ],
+};
 
 export interface Model {
   domain: string;
@@ -165,6 +178,12 @@ const schema = z.strictObject({
       ports: z.record(z.string(), port).optional(),
       vlans: z.array(z.string()).optional(),
       unused: z.string().optional(),
+      channels: z
+        .strictObject({
+          "2g": z.number().optional(),
+          "5g": z.number().optional(),
+        })
+        .optional(),
     }),
   ),
 });
@@ -262,6 +281,17 @@ export const loadModel = (dir: string): Model => {
     } else if (d.ports || d.vlans || d.unused) {
       throw new Error(`${where}: only a swos device has ports and vlans`);
     }
+    if (d.channels && d.profile !== "openwrt") {
+      throw new Error(`${where}: only an openwrt device has channels`);
+    }
+    for (const band of ["2g", "5g"] as const) {
+      const channel = d.channels?.[band];
+      if (channel !== undefined && !channels[band].includes(channel)) {
+        throw new Error(
+          `${where}.channels.${band}: ${channel} is not a channel the radio can use (have: ${channels[band].join(", ")})`,
+        );
+      }
+    }
     const names = d.vlans ?? vlanNames;
     names.forEach((n) => vlan(n, where));
     if (d.unused) vlan(d.unused, where);
@@ -298,6 +328,7 @@ export const loadModel = (dir: string): Model => {
       ports: ports.sort((a, b) => a.index - b.index),
       vlans: names,
       unused: d.unused,
+      channels: d.channels ?? {},
     };
   });
 

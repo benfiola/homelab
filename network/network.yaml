@@ -70,9 +70,9 @@ hosts:
 
 devices:
   router: { profile: routeros, script: router.rsc }
-  office.ap: { profile: openwrt, script: ap.sh }
-  living-room.ap: { profile: openwrt, script: ap.sh }
-  bedroom-2.ap: { profile: openwrt, script: ap.sh }
+  office.ap: { profile: openwrt, script: ap.sh, channels: { 2g: 6, 5g: 124 } }
+  living-room.ap: { profile: openwrt, script: ap.sh, channels: { 2g: 11, 5g: 149 } }
+  bedroom-2.ap: { profile: openwrt, script: ap.sh, channels: { 2g: 1, 5g: 36 } }
   core.switch:
     profile: swos
     script: switch.yaml

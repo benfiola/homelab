@@ -58,11 +58,11 @@ set firewall.@defaults[0].forward='ACCEPT'
 
 # configure wireless radios
 set wireless.radio0.country='US'
-set wireless.radio0.channel='auto'
+set wireless.radio0.channel='{{ ap.channel2g }}'
 set wireless.radio0.htmode='HE20'
 set wireless.radio0.cell_density='0'
 set wireless.radio1.country='US'
-set wireless.radio1.channel='auto'
+set wireless.radio1.channel='{{ ap.channel5g }}'
 set wireless.radio1.htmode='HE80'
 set wireless.radio1.cell_density='0'
 

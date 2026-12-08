@@ -26,7 +26,7 @@ hosts:
   - { vlan: servers, ip: 2, name: node.cluster, mac: AA:BB:CC:DD:EE:03, dns: true, allow: [wan], bgp: true }
 devices:
   router: { profile: routeros, script: router.rsc }
-  ap.one: { profile: openwrt, script: ap.sh }
+  ap.one: { profile: openwrt, script: ap.sh, channels: { 5g: 36 } }
   core.switch:
     profile: swos
     script: switch.yaml
@@ -88,6 +88,7 @@ vlans:
   igmpSnooping: false
 `,
   "scripts/ap.sh": `hostname={{ device.name }}
+channel2g={{ ap.channel2g }} channel5g={{ ap.channel5g }}
 {{ ap.bridgeDevices }}
 {{ ap.bridgeVlans }}
 {{ ap.interfaces }}

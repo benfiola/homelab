@@ -175,6 +175,39 @@ describe("loadModel refuses", () => {
     }
   });
 
+  test("channels on a device that is not an access point", () => {
+    fails(
+      "router: { profile: routeros, script: router.rsc }",
+      "router: { profile: routeros, script: r, channels: { 2g: 1 } }",
+      /only an openwrt device has channels/,
+    );
+  });
+
+  test("a channel the radio can't use", () => {
+    for (const [band, channel] of [
+      ["2g", 0],
+      ["2g", 12],
+      ["2g", 36],
+      ["5g", 6],
+      ["5g", 38],
+      ["5g", 165],
+    ] as const) {
+      fails(
+        "channels: { 5g: 36 }",
+        `channels: { ${band}: ${channel} }`,
+        new RegExp(`channels\\.${band}: ${channel} is not a channel`),
+      );
+    }
+  });
+
+  test("a band it doesn't know", () => {
+    fails(
+      "channels: { 5g: 36 }",
+      "channels: { 6g: 37 }",
+      /Unrecognized key: "6g"/,
+    );
+  });
+
   test("a port number the switch can't have", () => {
     for (const number of ["0", "33", "99", "1.5", "x"]) {
       fails("      3: off", `      ${number}: off`, /numbered from 1 to 32/);

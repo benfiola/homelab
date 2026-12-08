@@ -1,5 +1,5 @@
 import { renderTemplate } from "../template.ts";
-import type { Model } from "../model.ts";
+import type { Device, Model } from "../model.ts";
 import {
   readScript,
   secret,
@@ -16,11 +16,18 @@ const bands = [
   ["5g", "radio1"],
 ] as const;
 
-// the parts of an access point's script that follow from the vlans
-const blocks = (model: Model, ctx: Context, origin: string) => {
+// the parts of an access point's script that follow from the vlans and the device
+const blocks = (
+  model: Model,
+  device: Device,
+  ctx: Context,
+  origin: string,
+) => {
   const carried = model.vlans.filter((v) => v.ap);
   const networks = carried.filter((v) => v.wifi);
   return {
+    channel2g: device.channels["2g"] ?? "auto",
+    channel5g: device.channels["5g"] ?? "auto",
     bridgeDevices: carried
       .flatMap((v) => [
         "add network device",
@@ -85,7 +92,7 @@ export const openwrt: Profile = {
       {
         secrets: ctx.secrets,
         device: { name: device.name },
-        ap: blocks(ctx.model, ctx, origin),
+        ap: blocks(ctx.model, device, ctx, origin),
       },
       origin,
     );
