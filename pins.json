@@ -24,13 +24,13 @@
     }
   },
   "kubectl": {
-    "version": "1.36.5",
+    "version": "1.36.7",
     "url": "https://dl.k8s.io/release/v${version}/bin/linux/${arch}/kubectl",
     "checksum": "${url}.sha256",
     "unpack": "none",
     "hashes": {
-      "amd64": "sha256-M7yIokw7Cc9Vv9WebKl3iBth/D8lq2W8gMZbQwJIZI4=",
-      "arm64": "sha256-iPwayo/QwbRP43n2fDm9aFi9/FAkHcVXdfhND1sx2jo="
+      "amd64": "sha256-sI+WtDkEdHiX/labPFEFawDd/GeEf22xv5/gyVg6LSY=",
+      "arm64": "sha256-ToPttMx1vq6dx8+0K+cYmdU5entqI4T74a4WPU9USq8="
     }
   },
   "talosctl": {

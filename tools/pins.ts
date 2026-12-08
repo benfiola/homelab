@@ -1,6 +1,6 @@
+import { Command } from "commander";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { Command } from "commander";
 import { align, exit, run } from "./lib/cli.ts";
 import { parseWith, z } from "./lib/schema.ts";
 
