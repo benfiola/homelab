@@ -491,6 +491,7 @@ export const network: NetworkFunction = (n) => {
   n.nodes.to(cidrs("0.0.0.0/0"), tcp(443));
   // kube-apiserver
   n.nodes.to(n.kubeApiServer, tcp(6443));
+  n.nodes.to(n.controlPlane, tcp(6443));
   n.controlPlane.from(cidrs("192.168.32.0/24", "192.168.34.0/24"), tcp(6443));
   // kubelet
   n.nodes.to(n.nodes, tcp(10250));
