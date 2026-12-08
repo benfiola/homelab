@@ -97,7 +97,7 @@ const blocks = (model: Model, ctx: Context, origin: string) => {
     dhcpNetworks: model.vlans
       .map(
         (v) =>
-          `/ip/dhcp-server/network/add comment=${v.name} address=${v.subnet.cidr} dns-server=${model.resolver} gateway=${v.subnet.host(1)} netmask=${v.subnet.prefix}`,
+          `/ip/dhcp-server/network/add comment=${v.name} address=${v.subnet.cidr} dns-server=${model.resolver} gateway=${v.subnet.host(1)} netmask=${v.subnet.prefix} ntp-server=${v.subnet.host(1)}`,
       )
       .join("\n"),
     leases: hosts

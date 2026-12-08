@@ -13,12 +13,14 @@ uci delete network.wan || true
 uci delete network.wan6 || true
 uci delete wireless.default_radio0 || true
 uci delete wireless.default_radio1 || true
+uci delete system.ntp.server || true
 
 uci batch <<EOF
 # set general settings
 set attendedsysupgrade.client.login_check_for_upgrades='0'
 set system.@system[0].hostname='{{ device.name }}'
 set system.@system[0].zonename='America/Los_Angeles'
+set system.ntp.use_dhcp='1'
 set uhttpd.defaults.commonname='{{ device.name }}'
 
 # configure network devices

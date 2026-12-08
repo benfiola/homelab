@@ -3,6 +3,10 @@
 /system/clock/set time-zone-name=America/Los_Angeles
 /system/identity/set name=router
 
+# set up ntp
+/system/ntp/client/set enabled=yes servers=0.pool.ntp.org,1.pool.ntp.org,2.pool.ntp.org,3.pool.ntp.org
+/system/ntp/server/set enabled=yes
+
 # create user groups
 /user/group/add name="api" policy=read,write,api,rest-api,!local,!telnet,!ssh,!ftp,!reboot,!policy,!test,!winbox,!password,!web,!sniff,!sensitive,!romon
 
@@ -59,7 +63,7 @@
 
 # create dhcp server network
 {{ router.dhcpNetworks }}
-/ip/dhcp-server/network/add comment=rescue address=192.168.255.0/24 dns-server=192.168.88.1 gateway=192.168.255.1 netmask=24
+/ip/dhcp-server/network/add comment=rescue address=192.168.255.0/24 dns-server=192.168.88.1 gateway=192.168.255.1 netmask=24 ntp-server=192.168.255.1
 
 # create dhcp clients 
 /ip/dhcp-client/add interface=ether1
@@ -95,7 +99,7 @@
 /ip/firewall/filter/add chain=input action=accept dst-port={{ router.wireguardPorts }} protocol=udp comment="accept wireguard"
 /ip/firewall/filter/add chain=input action=accept in-interface-list=RESCUE comment="accept rescue"
 /ip/firewall/filter/add chain=input action=accept in-interface-list=MANAGEMENT comment="accept management"
-/ip/firewall/filter/add chain=input action=accept in-interface-list=VLAN dst-port=53,67,5353 protocol=udp comment="accept vlan -> dns,dhcp,mdns (udp)"
+/ip/firewall/filter/add chain=input action=accept in-interface-list=VLAN dst-port=53,67,123,5353 protocol=udp comment="accept vlan -> dns,dhcp,ntp,mdns (udp)"
 /ip/firewall/filter/add chain=input action=accept in-interface-list=VLAN dst-port=53 protocol=tcp comment="accept vlan -> dns (tcp)"
 /ip/firewall/filter/add chain=input action=accept in-interface-list=INFRASTRUCTURE proto=tcp dst-port=80 comment="accept infrastructure -> http"
 /ip/firewall/filter/add chain=input action=drop comment="drop unaccepted"

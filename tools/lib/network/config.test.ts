@@ -143,6 +143,12 @@ describe("the router", () => {
     has("ids=8,24,32,88 lists=HOME,IOT,SERVERS,MANAGEMENT ports=13001-13002");
   });
 
+  test("a vlan's dhcp network hands out its gateway as the time server", () => {
+    has(
+      "/ip/dhcp-server/network/add comment=home address=10.0.8.0/24 dns-server=10.0.88.1 gateway=10.0.8.1 netmask=24 ntp-server=10.0.8.1",
+    );
+  });
+
   test("a vlan is an interface, a list, an address, a pool, a dhcp server and a dhcp network", () => {
     has("/interface/vlan/add name=iot interface=bridge vlan-id=24");
     has("/interface/list/add name=IOT");
@@ -153,7 +159,7 @@ describe("the router", () => {
       "/ip/dhcp-server/add name=iot address-pool=iot interface=iot lease-time=10m",
     );
     has(
-      "/ip/dhcp-server/network/add comment=iot address=10.0.24.0/24 dns-server=10.0.88.1 gateway=10.0.24.1 netmask=24",
+      "/ip/dhcp-server/network/add comment=iot address=10.0.24.0/24 dns-server=10.0.88.1 gateway=10.0.24.1 netmask=24 ntp-server=10.0.24.1",
     );
   });
 
@@ -163,7 +169,7 @@ describe("the router", () => {
       "/ip/address/add address=10.0.32.1/23 interface=servers network=10.0.32.0",
     );
     has(
-      "/ip/dhcp-server/network/add comment=servers address=10.0.32.0/23 dns-server=10.0.88.1 gateway=10.0.32.1 netmask=23",
+      "/ip/dhcp-server/network/add comment=servers address=10.0.32.0/23 dns-server=10.0.88.1 gateway=10.0.32.1 netmask=23 ntp-server=10.0.32.1",
     );
   });
 
