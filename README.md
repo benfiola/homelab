@@ -205,11 +205,28 @@ Edit `talos/`, check what a node would get, and apply it to the nodes you name (
 | `config/role/<role>/`       | ...for the nodes of a role (`controlplane`, `worker`) |
 | `config/profile/<profile>/` | ...for the nodes of a profile                         |
 
-A node's configuration is what `talosctl gen config` generates for its role, with `config/all/`, then its role's directory, then its profile's merged over it in that order, and last what follows from the node itself: its hostname, DHCP interface, and volumes for its profile's disks. Documents merge by `apiVersion`, `kind` and `name`, and files within a directory in name order. `$patch: delete` removes a document or key, as in a Talos config patch: `config/role/controlplane/` uses it to drop Flannel and the control-plane taint. Anything else in `config/` is an error.
+Merge order: `talosctl gen config` output, `config/all/`, `config/role/<role>/`, `config/profile/<profile>/`, then the node's hostname, interface and volumes. Documents match by `apiVersion`, `kind` and `name`; files apply in name order. `$patch: delete` removes a document or key.
 
 ```sh
 just talos config samoyed
 just talos apply samoyed
+```
+
+Some changes (kernel modules, `SecurityProfileConfig`) need a [reboot](#reboot-a-node).
+
+### Reboot a node
+
+One node at a time. Drain first: otherwise shutdown stops the LINSTOR satellite under in-use volumes, DRBD suspends I/O, and the node hangs until power-cycled. The Kubernetes API is down while samoyed reboots.
+
+```sh
+linstor() { kubectl -n piraeus-operator exec deploy/linstor-controller -- linstor "$@"; }
+
+linstor resource list    # all UpToDate
+kubectl drain chihuahua --ignore-daemonsets --delete-emptydir-data
+linstor resource list    # nothing InUse on chihuahua
+just talos ctl -n chihuahua reboot --wait
+kubectl uncordon chihuahua
+linstor resource list    # wait for resync before the next node
 ```
 
 ### Upgrade Kubernetes
@@ -230,16 +247,10 @@ just talos images <version>
 just pins set talosctl <version>
 ```
 
-Then upgrade one node at a time, control plane first. Replicated volumes (two replicas and a tiebreaker) survive one node down but not two, so before each node, check that every volume is in sync, and drain it so nothing is using storage on it when it reboots. Cancelling the upgrade command does not cancel the upgrade.
+Then upgrade each node, control plane first, following [reboot a node](#reboot-a-node) with `upgrade` for `reboot`. Cancelling the command doesn't cancel the upgrade.
 
 ```sh
-linstor() { kubectl -n piraeus-operator exec deploy/linstor-controller -- linstor "$@"; }
-
-linstor resource list    # every volume UpToDate, none SyncTarget or Outdated
-kubectl drain chihuahua --ignore-daemonsets --delete-emptydir-data
 just talos ctl -n chihuahua upgrade --wait    # the image comes from the node's profile
-kubectl uncordon chihuahua
-linstor resource list    # repeat until every volume is in sync, then do the next node
 ```
 
 ## Network

@@ -77,6 +77,8 @@ export const app: AppFunction = (h) => {
         "32768",
         "--image-max-tokens",
         "1120",
+        "--ubatch-size",
+        "1120",
         "--parallel",
         "1",
         "--reasoning",
