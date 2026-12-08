@@ -24,7 +24,7 @@
     }
   },
   "kubectl": {
-    "version": "1.36.7",
+    "version": "1.37.3",
     "url": "https://dl.k8s.io/release/v${version}/bin/linux/${arch}/kubectl",
     "checksum": "${url}.sha256",
     "unpack": "none",
