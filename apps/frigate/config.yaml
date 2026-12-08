@@ -152,12 +152,9 @@ ffmpeg:
   hwaccel_args: []
   input_args: preset-rtsp-restream
 genai:
-  provider: openai
-  api_key: api-key
-  model: model
-  provider_options:
-    base_url: http://llama-cpp.llama-cpp.svc:8080/v1
-    context_size: 16384
+  provider: llamacpp
+  base_url: http://llama-cpp.llama-cpp.svc:8080
+  model: /data/gemma-4-12b-it-UD-Q4_K_XL.gguf
 go2rtc:
   streams:
     doorbell_camera:
