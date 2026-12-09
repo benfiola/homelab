@@ -15,7 +15,7 @@ export const app: AppFunction = async (h) => {
     {
       values: {
         admissionController: {
-          certGen: { enabled: false },
+          tls: { create: false },
           certManager: { enabled: true, issuerRef: { name: "self-signed" } },
         },
         containerSecurityContext: security.container,
