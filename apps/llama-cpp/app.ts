@@ -79,6 +79,8 @@ export const app: AppFunction = (h) => {
         "1120",
         "--ubatch-size",
         "1120",
+        "--cache-ram",
+        "0",
         "--parallel",
         "1",
         "--reasoning",
