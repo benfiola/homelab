@@ -14,27 +14,15 @@ cameras:
             - record
     review:
       alerts:
-        required_zones:
-          - left_front_yard
-          - right_front_yard
-          - walkway
+        required_zones: walkway
       detections: {}
     zones:
-      left_front_yard:
-        coordinates: 0,0.476,0.269,0.48,0.346,0.538,0.478,0.556,0.495,0.568,0.51,0.59,0.505,0.617,0.47,0.679,0.47,0.736,0.482,0.806,0.484,0.923,0.422,1,0,1
-        inertia: 3
-        loitering_time: 0
-        friendly_name: Left Front Yard
       walkway:
-        coordinates: 0.476,0.556,0.508,0.58,0.513,0.598,0.473,0.678,0.474,0.739,0.486,0.801,0.488,0.925,0.426,1,1,1,1,0.003,0.849,0.005,0.675,0.344,0.676,0.363,0.873,0.398,0.858,0.787,0.728,0.691,0.726,0.712,0.625,0.663,0.575,0.622,0.575,0.601,0.58,0.575,0.55,0.555
+        coordinates: 0.508,0.621,0.487,0.669,0.478,0.726,0.49,0.804,0.496,0.913,0.423,0.997,0.997,0.997,0.998,0,0.952,0,0.838,0.16,0.865,0.317,0.872,0.515,0.86,0.802,0.842,0.786,0.829,0.799,0.726,0.712,0.641,0.671,0.576,0.62,0.568,0.597,0.579,0.577,0.523,0.578
         loitering_time: 0
         friendly_name: Walkway
         inertia: 3
-      right_front_yard:
-        coordinates: 0.632,0.552,0.645,0.498,0.684,0.475,0.712,0.474,0.739,0.48,0.798,0.501,0.832,0.465,0.87,0.429,0.856,0.785,0.725,0.688,0.723,0.709,0.625,0.661,0.576,0.621,0.578,0.591,0.58,0.572,0.546,0.555
-        loitering_time: 0
-        friendly_name: Right Front Yard
-        inertia: 3
+        enabled: true
     motion:
       threshold: 40
       contour_area: 20
@@ -115,26 +103,15 @@ cameras:
             - record
     review:
       alerts:
-        required_zones:
-          - left_front_yard
-          - right_front_yard
-          - walkway
+        required_zones: left_front_yard
       detections: {}
     zones:
       left_front_yard:
-        coordinates: 0.006,0.472,0.14,0.215,0.157,0.201,0.165,0.285,0.334,0.207,0.603,0.617,0.722,0.828,0.513,1,0,1
+        coordinates: 0,0.578,0.157,0.22,0.165,0.285,0.322,0.252,0.394,0.368,0.588,0.6,0.617,0.684,0.719,0.839,0.771,0.795,0.809,0.473,0.821,0,1,0,1,1,0.513,1,0,1
         loitering_time: 0
         friendly_name: Left Front Yard
         inertia: 3
-      walkway:
-        coordinates: 0.402,0.18,0.336,0.204,0.421,0.343,0.491,0.443,0.613,0.63,0.726,0.822,0.768,0.774,0.804,0.489,0.817,0.254,0.814,0.035,0.789,0.028,0.779,0.45,0.673,0.367,0.672,0.391,0.602,0.361,0.519,0.304,0.485,0.263,0.472,0.23,0.444,0.211
-        loitering_time: 0
-        friendly_name: Walkway
-      right_front_yard:
-        coordinates: 0.408,0.18,0.477,0.154,0.542,0.116,0.594,0.105,0.636,0.107,0.666,0.114,0.706,0.121,0.738,0.127,0.767,0.131,0.784,0.14,0.776,0.439,0.674,0.361,0.668,0.383,0.598,0.357,0.53,0.307,0.483,0.263,0.476,0.228
-        loitering_time: 0
-        friendly_name: Right Front Yard
-        inertia: 3
+        enabled: true
     motion:
       threshold: 40
       contour_area: 25
@@ -152,9 +129,13 @@ ffmpeg:
   hwaccel_args: []
   input_args: preset-rtsp-restream
 genai:
-  provider: llamacpp
-  base_url: http://llama-cpp.llama-cpp.svc:8080
-  model: /data/gemma-4-12b-it-UD-Q4_K_XL.gguf
+  default:
+    provider: llamacpp
+    base_url: http://llama-cpp.llama-cpp.svc:8080
+    model: /data/gemma-4-12b-it-UD-Q4_K_XL.gguf
+    roles:
+      - descriptions
+      - chat
 go2rtc:
   streams:
     doorbell_camera:
@@ -274,4 +255,4 @@ telemetry:
     intel_gpu_stats: true
 tls:
   enabled: false
-version: 0.17-0
+version: 0.18-0
