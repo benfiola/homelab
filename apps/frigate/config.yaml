@@ -215,6 +215,7 @@ review:
   genai:
     enabled: true
     image_source: recordings
+    image_height: 1080
     activity_context_prompt: |
       ### Normal Activity Indicators (Level 0)
       - Known/verified people in any zone at any time
