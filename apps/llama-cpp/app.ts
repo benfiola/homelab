@@ -90,6 +90,9 @@ export const app: AppFunction = (h) => {
         "--port",
         "8080",
       ],
+      env: {
+        MALLOC_MMAP_THRESHOLD_: "1048576",
+      },
       resources: {
         limits: { "nvidia.com/gpu": "1" },
         requests: { "nvidia.com/gpu": "1" },
