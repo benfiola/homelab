@@ -273,10 +273,17 @@ export const app: AppFunction = async (h) => {
         requests: { "gpu.intel.com/i915": "1" },
       },
       volumeMounts: {
-        config: "/config",
+        // TODO: remove /config-raw once the copies of generated content beneath the
+        // generated mounts are deleted from the config volume
+        config: { "/config": "./", "/config-raw": "./" },
         data: "/data",
         cache: "/config/cache",
-        generated: "/generated",
+        generated: {
+          "/config/data/metadata": "./metadata",
+          "/config/data/data/trickplay": "./trickplay",
+          "/config/data/data/subtitles": "./subtitles",
+          "/config/data/data/attachments": "./attachments",
+        },
       },
       ...h.probes({ http: { path: "/health", port: 8096 } }),
     });
