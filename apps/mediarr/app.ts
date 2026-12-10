@@ -42,9 +42,6 @@ export const app: AppFunction = async (h) => {
 
   const toolbox = h.images.toolbox;
   const data = { pvc: { name: "media" } };
-  const config = (size: string) => ({
-    pvc: { size, storageClass: "standard" },
-  });
   const linuxserver = { PUID: "1000", PGID: "1000", TZ: h.timezone };
   // the *arr apps' shared settings
   const arr = (name: string) => ({
@@ -170,7 +167,10 @@ export const app: AppFunction = async (h) => {
   const sonarr = ns
     .statefulSet("sonarr", {
       securityContext: rootWithCaps,
-      volumes: { config: config("1Gi"), data },
+      volumes: {
+        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        data,
+      },
     })
     .addContainer("sonarr", {
       image: "ghcr.io/linuxserver/sonarr:4.0.20",
@@ -185,7 +185,10 @@ export const app: AppFunction = async (h) => {
   const radarr = ns
     .statefulSet("radarr", {
       securityContext: rootWithCaps,
-      volumes: { config: config("1Gi"), data },
+      volumes: {
+        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        data,
+      },
     })
     .addContainer("radarr", {
       image: "ghcr.io/linuxserver/radarr:7.0.3",
@@ -200,7 +203,7 @@ export const app: AppFunction = async (h) => {
   const prowlarr = ns
     .statefulSet("prowlarr", {
       securityContext: rootWithCaps,
-      volumes: { config: config("1Gi") },
+      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
     })
     .addContainer("prowlarr", {
       image: "ghcr.io/linuxserver/prowlarr:3.1.0",
@@ -213,7 +216,7 @@ export const app: AppFunction = async (h) => {
 
   ns.statefulSet("profilarr", {
     securityContext: { uid: 1000, gid: 1000 },
-    volumes: { config: config("1Gi") },
+    volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
   }).addContainer("profilarr", {
     image: "ghcr.io/dictionarry-hub/profilarr:2.3.1",
     containerPorts: { web: 6868 },
@@ -225,7 +228,7 @@ export const app: AppFunction = async (h) => {
   const maintainerr = ns
     .statefulSet("maintainerr", {
       securityContext: { uid: 1000, gid: 1000 },
-      volumes: { config: config("1Gi") },
+      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
     })
     .addContainer("maintainerr", {
       image: "ghcr.io/maintainerr/maintainerr:3.33.0",
@@ -240,7 +243,7 @@ export const app: AppFunction = async (h) => {
 
   const seerr = ns
     .statefulSet("seerr", {
-      volumes: { config: config("1Gi") },
+      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
     })
     .addContainer("seerr", {
       image: "ghcr.io/seerr-team/seerr:v3.5.2",
@@ -255,9 +258,10 @@ export const app: AppFunction = async (h) => {
     .statefulSet("jellyfin", {
       securityContext: rootWithCaps,
       volumes: {
-        config: config("20Gi"),
+        config: { pvc: { size: "20Gi", storageClass: "standard" } },
         data,
         cache: { ephemeral: { size: "50Gi" } },
+        generated: { pvc: { size: "20Gi", storageClass: "replicated" } },
       },
     })
     .addContainer("jellyfin", {
@@ -272,6 +276,7 @@ export const app: AppFunction = async (h) => {
         config: "/config",
         data: "/data",
         cache: "/config/cache",
+        generated: "/generated",
       },
       ...h.probes({ http: { path: "/health", port: 8096 } }),
     });
@@ -281,7 +286,10 @@ export const app: AppFunction = async (h) => {
   const sabnzbd = ns
     .statefulSet("sabnzbd", {
       securityContext: rootWithCaps,
-      volumes: { config: config("1Gi"), data },
+      volumes: {
+        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        data,
+      },
       dnsConfig: { ndots: 1 },
     })
     .addContainer("sabnzbd", {
@@ -297,7 +305,6 @@ export const app: AppFunction = async (h) => {
     });
   addVpnSidecar(sabnzbd, { firewallInputPorts: [8080] });
 
-  // liveness restarts never enter CrashLoopBackOff, so KubePodCrashLooping misses them
   ns.add(
     ...prometheusRules("alert", [
       {

@@ -81,8 +81,36 @@ export interface Probe {
   failureThreshold?: number;
 }
 
-export type VolumeMount =
-  string | { mountPath: string; subPath?: string; readOnly?: boolean };
+// where a volume is mounted: a path, or paths, each to a path in the volume written as
+// "./sub/path" ("./" for all of it), e.g. { "/config": "./", "/cache": "./cache" }
+export type VolumeMount = string | Record<string, string>;
+
+// a volume's mounts, as a container lists them
+const volumeMounts = (container: string, volume: string, mount: VolumeMount) =>
+  Object.entries(typeof mount === "string" ? { [mount]: "./" } : mount).map(
+    ([mountPath, source]) => {
+      const where = `container ${container}, volume ${volume}`;
+      if (!mountPath.startsWith("/")) {
+        throw new Error(
+          `${where}: the mount path '${mountPath}' must be absolute (a path in the container)`,
+        );
+      }
+      if (!source.startsWith("./")) {
+        throw new Error(
+          `${where}: '${source}' must be a path in the volume, written './${source.replace(/^\/+/, "")}' (or './' for all of it)`,
+        );
+      }
+      const segments = source.slice(2).split("/");
+      if (segments.at(-1) === "") segments.pop();
+      if (segments.some((s) => s === "" || s === "." || s === "..")) {
+        throw new Error(
+          `${where}: '${source}' must name a path within the volume, without '.', '..' or '//'`,
+        );
+      }
+      const subPath = segments.join("/") || undefined;
+      return { name: volume, mountPath, subPath };
+    },
+  );
 
 export interface ContainerOptions {
   image: string;
@@ -383,11 +411,9 @@ export class Workload {
       securityContext: container,
       volumeMounts:
         opts.volumeMounts &&
-        Object.entries(opts.volumeMounts).map(([n, mount]) => {
-          const { mountPath, subPath, readOnly } =
-            typeof mount === "string" ? { mountPath: mount } : mount;
-          return { name: n, mountPath, subPath, readOnly };
-        }),
+        Object.entries(opts.volumeMounts).flatMap(([volume, mount]) =>
+          volumeMounts(name, volume, mount),
+        ),
       readinessProbe: probe(opts.readiness),
       livenessProbe: probe(opts.liveness),
       startupProbe: probe(opts.startup),

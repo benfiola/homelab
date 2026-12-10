@@ -214,3 +214,63 @@ describe("probes", () => {
     assert.deepEqual(container.startupProbe.tcpSocket, { port: 1 });
   });
 });
+
+describe("volumeMounts", () => {
+  const mounts = (volumeMounts: Record<string, any>) =>
+    new Workload("Deployment", "x", {
+      volumes: { a: { configMap: "a" }, b: { configMap: "b" } },
+    })
+      .addContainer("c", { image: "i", volumeMounts })
+      .objects()[0]
+      .spec.template.spec.containers[0].volumeMounts.map((m: any) => [
+        m.name,
+        m.mountPath,
+        m.subPath,
+      ]);
+
+  test("a path mounts all of the volume", () => {
+    assert.deepEqual(mounts({ a: "/a" }), [["a", "/a", undefined]]);
+  });
+
+  test("paths each mount a path in the volume, or all of it with ./", () => {
+    assert.deepEqual(
+      mounts({
+        a: { "/a": "./", "/a-again": "./" },
+        b: { "/one": "./one", "/two": "./two/deeper/" },
+      }),
+      [
+        ["a", "/a", undefined],
+        ["a", "/a-again", undefined],
+        ["b", "/one", "one"],
+        ["b", "/two", "two/deeper"],
+      ],
+    );
+  });
+
+  test("a mount path must be absolute", () => {
+    assert.throws(
+      () => mounts({ a: "a" }),
+      /container c, volume a: .*'a' must be absolute/,
+    );
+    assert.throws(() => mounts({ a: { a: "./" } }), /must be absolute/);
+  });
+
+  test("a path in the volume must start with ./, and says how to write it", () => {
+    assert.throws(() => mounts({ a: { "/a": "one" } }), /written '\.\/one'/);
+    assert.throws(() => mounts({ a: { "/a": "/one" } }), /written '\.\/one'/);
+    assert.throws(
+      () => mounts({ a: { "/a": "" } }),
+      /must be a path in the volume/,
+    );
+  });
+
+  test("a path in the volume stays within it", () => {
+    for (const source of ["./..", "./one/../..", "./one//two", "././one"]) {
+      assert.throws(
+        () => mounts({ a: { "/a": source } }),
+        /within the volume/,
+        source,
+      );
+    }
+  });
+});
