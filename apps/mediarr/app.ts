@@ -50,6 +50,8 @@ export const app: AppFunction = async (h) => {
     [`${name}__AUTH__METHOD`]: "Forms",
     [`${name}__AUTH__REQUIRED`]: "DisabledForLocalAddresses",
     [`${name}__LOG__ANALYTICSENABLED`]: "False",
+    [`${name}__LOG__LEVEL`]: "off",
+    [`${name}__LOG__CONSOLELEVEL`]: "debug",
   });
   const rootWithCaps = { uid: 0, gid: 0, caps: ["CHOWN", "SETUID", "SETGID"] };
 
