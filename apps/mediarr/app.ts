@@ -273,9 +273,7 @@ export const app: AppFunction = async (h) => {
         requests: { "gpu.intel.com/i915": "1" },
       },
       volumeMounts: {
-        // TODO: remove /config-raw once the copies of generated content beneath the
-        // generated mounts are deleted from the config volume
-        config: { "/config": "./", "/config-raw": "./" },
+        config: "/config",
         data: "/data",
         cache: "/config/cache",
         generated: {
@@ -311,7 +309,66 @@ export const app: AppFunction = async (h) => {
       ...h.probes({ http: { path: "/api?mode=version", port: 8080 } }),
     });
   addVpnSidecar(sabnzbd, { firewallInputPorts: [8080] });
+  addWaitForDataInitContainer(sabnzbd);
+  sabnzbd.service({ web: 8080 });
 
+  // unpackerr watches the usenet downloads of an app, and deletes the whole download (archives
+  // included) once the app has imported it or dropped it from its queue
+  const unpack = (name: "sonarr" | "radarr", port: number): Env => {
+    const prefix = `UN_${name.toUpperCase()}_0`;
+    return {
+      [`${prefix}_URL`]: `http://${name}:${port}`,
+      [`${prefix}_API_KEY`]: secrets.key(`${name}-api-key` as const),
+      [`${prefix}_PATHS_0`]: "/data/usenet/complete",
+      [`${prefix}_PROTOCOLS`]: "usenet,UsenetDownloadProtocol",
+      [`${prefix}_DELETE_ORIG`]: "true",
+    };
+  };
+  const unpackerr = ns
+    .deployment("unpackerr", {
+      securityContext: { uid: 1000, gid: 1000 },
+      volumes: { data, config: { memory: { sizeLimit: "64Mi" } } },
+    })
+    .addContainer("unpackerr", {
+      image: "golift/unpackerr:v1.1.0",
+      containerPorts: { web: 5656 },
+      env: {
+        TZ: h.timezone,
+        UN_WEBSERVER_UI_PASSWORD: "noauth",
+        ...unpack("sonarr", 8989),
+        ...unpack("radarr", 7878),
+      },
+      volumeMounts: { data: "/data", config: "/config" },
+      ...h.probes({ tcp: { port: 5656 } }),
+    });
+  addWaitForDataInitContainer(unpackerr);
+
+  const scrape = (
+    name: "sonarr" | "radarr" | "prowlarr" | "sabnzbd" | "seerr" | "jellyfin",
+    port: number,
+  ): Env => ({
+    [`${name.toUpperCase()}_URL`]: `http://${name}:${port}`,
+    [`${name.toUpperCase()}_API_KEY`]: secrets.key(`${name}-api-key` as const),
+  });
+  const scraparr = ns
+    .deployment("scraparr", { securityContext: { uid: 1000, gid: 1000 } })
+    .addContainer("scraparr", {
+      image: "ghcr.io/thecfu/scraparr:3.2.1",
+      containerPorts: { metrics: 7100 },
+      env: {
+        ...scrape("sonarr", 8989),
+        ...scrape("radarr", 7878),
+        ...scrape("prowlarr", 9696),
+        ...scrape("sabnzbd", 8080),
+        ...scrape("seerr", 5055),
+        ...scrape("jellyfin", 8096),
+      },
+      readiness: { http: { path: "/metrics", port: 7100 }, timeoutSeconds: 5 },
+    });
+  scraparr.podMonitor("metrics");
+
+  const mixin = await ns.jsonnet("main.jsonnet");
+  ns.add(...dashboardConfigMaps(h.app, mixin.dashboards));
   ns.add(
     ...prometheusRules("alert", [
       {
@@ -387,66 +444,6 @@ export const app: AppFunction = async (h) => {
       nasShareAlerts("mediarr", "media"),
     ]),
   );
-  addWaitForDataInitContainer(sabnzbd);
-  sabnzbd.service({ web: 8080 });
-
-  // unpackerr watches the usenet downloads of an app, and deletes the whole download (archives
-  // included) once the app has imported it or dropped it from its queue
-  const unpack = (name: "sonarr" | "radarr", port: number): Env => {
-    const prefix = `UN_${name.toUpperCase()}_0`;
-    return {
-      [`${prefix}_URL`]: `http://${name}:${port}`,
-      [`${prefix}_API_KEY`]: secrets.key(`${name}-api-key` as const),
-      [`${prefix}_PATHS_0`]: "/data/usenet/complete",
-      [`${prefix}_PROTOCOLS`]: "usenet,UsenetDownloadProtocol",
-      [`${prefix}_DELETE_ORIG`]: "true",
-    };
-  };
-  const unpackerr = ns
-    .deployment("unpackerr", {
-      securityContext: { uid: 1000, gid: 1000 },
-      volumes: { data, config: { memory: { sizeLimit: "64Mi" } } },
-    })
-    .addContainer("unpackerr", {
-      image: "golift/unpackerr:v1.1.0",
-      containerPorts: { web: 5656 },
-      env: {
-        TZ: h.timezone,
-        UN_WEBSERVER_UI_PASSWORD: "noauth",
-        ...unpack("sonarr", 8989),
-        ...unpack("radarr", 7878),
-      },
-      volumeMounts: { data: "/data", config: "/config" },
-      ...h.probes({ tcp: { port: 5656 } }),
-    });
-  addWaitForDataInitContainer(unpackerr);
-
-  const scrape = (
-    name: "sonarr" | "radarr" | "prowlarr" | "sabnzbd" | "seerr" | "jellyfin",
-    port: number,
-  ): Env => ({
-    [`${name.toUpperCase()}_URL`]: `http://${name}:${port}`,
-    [`${name.toUpperCase()}_API_KEY`]: secrets.key(`${name}-api-key` as const),
-  });
-  const scraparr = ns
-    .deployment("scraparr", { securityContext: { uid: 1000, gid: 1000 } })
-    .addContainer("scraparr", {
-      image: "ghcr.io/thecfu/scraparr:3.2.1",
-      containerPorts: { metrics: 7100 },
-      env: {
-        ...scrape("sonarr", 8989),
-        ...scrape("radarr", 7878),
-        ...scrape("prowlarr", 9696),
-        ...scrape("sabnzbd", 8080),
-        ...scrape("seerr", 5055),
-        ...scrape("jellyfin", 8096),
-      },
-      readiness: { http: { path: "/metrics", port: 7100 }, timeoutSeconds: 5 },
-    });
-  scraparr.podMonitor("metrics");
-
-  const mixin = await ns.jsonnet("main.jsonnet");
-  ns.add(...dashboardConfigMaps(h.app, mixin.dashboards));
 
   for (const workload of [
     scraparr,
