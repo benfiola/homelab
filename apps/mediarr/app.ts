@@ -220,7 +220,7 @@ export const app: AppFunction = async (h) => {
   }).addContainer("profilarr", {
     image: "ghcr.io/dictionarry-hub/profilarr:2.3.1",
     containerPorts: { web: 6868 },
-    env: { ...linuxserver, AUTH: "local" },
+    env: { ...linuxserver, AUTH: "off" },
     volumeMounts: { config: "/config" },
     ...h.probes({ http: { path: "/api/v1/health", port: 6868 } }),
   });
