@@ -170,7 +170,7 @@ local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (poli
 
       d.section('Bucket sync', [
         [
-          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy, result) (increase(bucket_sync_sync_duration_seconds_sum{policy!=""}[2h])) / sum by (policy, result) (increase(bucket_sync_sync_duration_seconds_count{policy!=""}[2h]))', legend: '{{policy}} ({{result}})' }, unit='s', description='Average duration of bucket-sync runs over the last two hours, per policy')), [['green'], ['orange', 600], ['red', 1800]]),
+          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy, result) (bucket_sync_sync_duration_seconds_sum) / sum by (policy, result) (bucket_sync_sync_duration_seconds_count)', legend: '{{policy}} ({{result}})' }, unit='s', description='Average duration of bucket-sync runs since the controller last started, per policy')), [['green'], ['orange', 600], ['red', 1800]]),
           d.table('Out of sync', bucketOutOfSync, [['policy', 'Policy']], description='bucket-sync policies whose latest sync failed, or that have not succeeded in over two hours (syncs run hourly)'),
         ],
       ]),
