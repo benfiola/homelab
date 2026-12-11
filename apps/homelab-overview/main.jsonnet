@@ -168,7 +168,8 @@ local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertna
 
       d.section('Bucket sync', [
         [
-          d.series('Sync duration', { expr: 'sum by (result) (increase(bucket_sync_sync_duration_seconds_sum[2h])) / sum by (result) (increase(bucket_sync_sync_duration_seconds_count[2h]))', legend: '{{result}}' }, unit='s', min=0, description='Average duration of bucket-sync runs over the preceding two hours'),
+          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy, result) (increase(bucket_sync_sync_duration_seconds_sum[2h])) / sum by (policy, result) (increase(bucket_sync_sync_duration_seconds_count[2h]))', legend: '{{policy}} ({{result}})' }, unit='s', description='Average duration of bucket-sync runs over the last two hours, per policy')), [['green'], ['orange', 600], ['red', 1800]]),
+          withSteps(nothing(d.bars('Time since last success', { expr: 'max by (policy) (time() - bucket_sync_policy_last_success_timestamp_seconds)', legend: '{{policy}}' }, unit='s', description='Per policy. Syncs run hourly: a policy that stopped syncing shows as a growing bar')), [['green'], ['orange', 7200], ['red', 14400]]),
           d.table('Failing syncs', 'bucket_sync_policy_consecutive_failures > 0', [['policy', 'Policy'], ['Value', 'Consecutive failures']], description='bucket-sync policies whose latest sync failed'),
         ],
       ]),

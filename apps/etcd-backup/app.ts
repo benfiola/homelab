@@ -56,5 +56,5 @@ export const network: NetworkFunction = (n) => {
     pod("etcd-snapshot", "etcd-backup"),
   );
 
-  snapshot.to(n.controlPlane, tcp(talosApiPort));
+  snapshot.to(n.nodes, tcp(talosApiPort));
 };

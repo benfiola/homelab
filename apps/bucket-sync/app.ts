@@ -10,7 +10,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
   const chart = await ns.helm(
-    "oci://ghcr.io/benfiola/homelab-images/charts/bucket-sync?version=1.2.11",
+    "oci://ghcr.io/benfiola/homelab-images/charts/bucket-sync?version=1.2.12",
     {
       values: {
         metrics: {
