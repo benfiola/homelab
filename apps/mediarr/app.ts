@@ -172,7 +172,7 @@ export const app: AppFunction = async (h) => {
       volumes: {
         config: { pvc: { size: "1Gi", storageClass: "standard" } },
         data,
-        generated: { pvc: { size: "2Gi", storageClass: "replicated" } },
+        generated: { pvc: { size: "256Mi", storageClass: "replicated" } },
       },
     })
     .addContainer("sonarr", {
@@ -195,7 +195,7 @@ export const app: AppFunction = async (h) => {
       volumes: {
         config: { pvc: { size: "1Gi", storageClass: "standard" } },
         data,
-        generated: { pvc: { size: "2Gi", storageClass: "replicated" } },
+        generated: { pvc: { size: "512Mi", storageClass: "replicated" } },
       },
     })
     .addContainer("radarr", {

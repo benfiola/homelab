@@ -15,7 +15,7 @@ export const app: AppFunction = (h) => {
     .statefulSet("music-assistant", {
       volumes: {
         data: { pvc: { size: "10Gi", storageClass: "standard" } },
-        generated: { pvc: { size: "2Gi", storageClass: "replicated" } },
+        generated: { pvc: { size: "1Gi", storageClass: "replicated" } },
       },
       podAnnotations: {
         "k8s.v1.cni.cncf.io/networks": "multus-network/mdns@mdns0",
