@@ -144,12 +144,12 @@ local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertna
       d.section('Hardware', [
         [
           d.series('NVIDIA GPU', [
-            { expr: 'avg by (gpu) (DCGM_FI_DEV_GPU_UTIL) / 100', legend: 'gpu {{gpu}} utilisation' },
-            { expr: 'avg by (gpu) (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE))', legend: 'gpu {{gpu}} memory' },
+            { expr: 'avg by (gpu) (DCGM_FI_DEV_GPU_UTIL_RATIO)', legend: 'gpu {{gpu}} utilisation' },
+            { expr: 'avg by (gpu) (DCGM_FI_DEV_FB_USED_BYTES / (DCGM_FI_DEV_FB_USED_BYTES + DCGM_FI_DEV_FB_FREE_BYTES))', legend: 'gpu {{gpu}} memory' },
           ], unit='percentunit', min=0),
           d.series('NVIDIA GPU temperature and power', [
-            { expr: 'avg by (gpu) (DCGM_FI_DEV_GPU_TEMP)', legend: 'gpu {{gpu}} °C' },
-            { expr: 'avg by (gpu) (DCGM_FI_DEV_POWER_USAGE)', legend: 'gpu {{gpu}} W' },
+            { expr: 'avg by (gpu) (DCGM_FI_DEV_GPU_TEMP_CELSIUS)', legend: 'gpu {{gpu}} °C' },
+            { expr: 'avg by (gpu) (DCGM_FI_DEV_BOARD_POWER_WATTS)', legend: 'gpu {{gpu}} W' },
           ], min=0),
           d.series('Intel GPU', [
             { expr: 'max(igpu_engines_render_3d_0_busy) / 100', legend: 'render' },
@@ -160,7 +160,8 @@ local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertna
 
       d.section('Backups', [
         [
-          withSteps(nothing(d.bars('Time since last successful run', { expr: 'max by (namespace, cronjob) (time() - kube_cronjob_status_last_successful_time)', legend: '{{namespace}}/{{cronjob}}' }, unit='s', description='Per CronJob. A backup that stopped running shows as a growing bar')), [['green'], ['orange', 129600], ['red', 259200]]),
+          withSteps(nothing(d.bars('Sync duration', { expr: 'max by (obj_namespace, obj_name) (volsync_sync_duration_seconds{role="source",quantile="0.9"})', legend: '{{obj_namespace}}/{{obj_name}}' }, unit='s', description='p90 duration of recent VolSync backup runs, per volume')), [['green'], ['orange', 600], ['red', 1800]]),
+          nothing(d.bars('Volumes out of sync', { expr: 'sum by (obj_namespace, obj_name) (volsync_volume_out_of_sync{role="source"}) > 0', legend: '{{obj_namespace}}/{{obj_name}}' }, description='Volumes whose last backup is older than their schedule allows')),
           d.series('Failed jobs', { expr: 'sum by (namespace) (kube_job_status_failed{namespace=~"bucket-sync|pvc-restore|volsync"})', legend: '{{namespace}}' }, min=0),
         ],
       ]),

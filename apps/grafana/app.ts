@@ -58,6 +58,10 @@ export const app: AppFunction = (h) => {
           feedback_links_enabled: "false",
           reporting_enabled: "false",
         },
+        dashboards: {
+          default_home_dashboard_path:
+            "/var/lib/grafana/dashboards/homelab-overview/homelab-overview.json",
+        },
         log: {
           mode: "console",
         },
