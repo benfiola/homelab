@@ -182,7 +182,7 @@ export const app: AppFunction = async (h) => {
       volumeMounts: {
         data: "/data",
         config: "/config",
-        generated: "/generated",
+        generated: { "/config/MediaCover": "./MediaCover" },
       },
       ...h.probes({ http: { path: "/ping", port: 8989 } }),
     });
@@ -205,7 +205,7 @@ export const app: AppFunction = async (h) => {
       volumeMounts: {
         data: "/data",
         config: "/config",
-        generated: "/generated",
+        generated: { "/config/MediaCover": "./MediaCover" },
       },
       ...h.probes({ http: { path: "/ping", port: 7878 } }),
     });

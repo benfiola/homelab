@@ -33,7 +33,7 @@ export const app: AppFunction = (h) => {
       },
       volumeMounts: {
         data: "/data",
-        generated: "/generated",
+        generated: { "/data/.cache": "./.cache" },
       },
       ...h.probes({ http: { path: "/info", port: 8095 } }),
     });
