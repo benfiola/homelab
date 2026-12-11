@@ -106,7 +106,7 @@ export const app: AppFunction = async (h) => {
     );
   });
 
-  ns.vpa({ kind: "Deployment", name: "envoy-gateway" }, { advisory: true });
+  chart.find("Deployment", "envoy-gateway").vpa({ advisory: true });
 };
 
 export const network: NetworkFunction = (n) => {

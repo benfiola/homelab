@@ -27,7 +27,7 @@ export const app: AppFunction = (h) => {
     });
 
   workload.service({ http: 8880 });
-  ns.vpa(workload);
+  workload.vpa();
 };
 
 export const network: NetworkFunction = (n) => {

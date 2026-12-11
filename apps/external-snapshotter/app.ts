@@ -8,11 +8,11 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.kustomize(
+  const bundle = await ns.kustomize(
     "github.com/kubernetes-csi/external-snapshotter/deploy/kubernetes/snapshot-controller?ref=v8.7.1",
   );
 
-  ns.vpa({ kind: "Deployment", name: "snapshot-controller" });
+  bundle.find("Deployment", "snapshot-controller").vpa();
 
   const security = h.securityContext();
   h.postRender((e) => {

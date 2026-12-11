@@ -59,7 +59,8 @@ export const app: AppFunction = (h) => {
     });
 
   workload.service({ db: 1883 });
-  ns.vpa(workload);
+  workload.vpa();
+  workload.volumeBackup("data");
 };
 
 export const network: NetworkFunction = (n) => {

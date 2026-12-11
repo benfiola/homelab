@@ -10,7 +10,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://helm.ngc.nvidia.com/nvidia/gpu-operator?version=v26.7.3",
     {
       release: "nvidia-gpu-operator",
@@ -43,7 +43,7 @@ export const app: AppFunction = async (h) => {
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(...dashboardConfigMaps(h.app, mixin.dashboards));
 
-  ns.vpa({ kind: "Deployment", name: "gpu-operator" });
+  chart.find("Deployment", "gpu-operator").vpa();
   ns.vpa({ kind: "DaemonSet", name: "nvidia-dcgm-exporter" });
 
   h.postRender((e) => {

@@ -61,7 +61,9 @@ export const app: AppFunction = (h) => {
 
   workload.podMonitor("web", { path: "/api/prometheus" });
   ns.httpRoute("family", "automation.fiola.dev").match(service, 8123);
-  ns.vpa(workload);
+  workload.vpa();
+  workload.volumeBackup("config");
+  workload.volumeBackup("media");
 };
 
 export const network: NetworkFunction = (n) => {

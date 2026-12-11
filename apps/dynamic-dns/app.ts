@@ -9,7 +9,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "oci://ghcr.io/benfiola/homelab-images/charts/dynamic-dns?version=1.0.16",
     {
       values: {
@@ -40,7 +40,7 @@ export const app: AppFunction = async (h) => {
 
   ns.secrets("secrets", ["cloudflare-api-token"]);
 
-  ns.vpa({ kind: "Deployment", name: "dynamic-dns" });
+  chart.find("Deployment", "dynamic-dns").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

@@ -14,12 +14,14 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
 
-  await ns.helm("https://grafana.github.io/helm-charts/alloy?version=1.16.0", {
-    values: {
-      serviceMonitor: { enabled: true },
-      alloy: {
-        configMap: {
-          content: `discovery.kubernetes "pod" {
+  const chart = await ns.helm(
+    "https://grafana.github.io/helm-charts/alloy?version=1.16.0",
+    {
+      values: {
+        serviceMonitor: { enabled: true },
+        alloy: {
+          configMap: {
+            content: `discovery.kubernetes "pod" {
   role = "pod"
 }
 
@@ -77,24 +79,25 @@ loki.write "default" {
   }
 }
 `,
+          },
+          enableReporting: false,
+          livenessProbe: {
+            httpGet: { path: "/-/healthy", port: 12345 },
+            timeoutSeconds: 5,
+            failureThreshold: 6,
+          },
+          securityContext: security.container,
         },
-        enableReporting: false,
-        livenessProbe: {
-          httpGet: { path: "/-/healthy", port: 12345 },
-          timeoutSeconds: 5,
-          failureThreshold: 6,
+        configReloader: {
+          securityContext: security.container,
         },
-        securityContext: security.container,
-      },
-      configReloader: {
-        securityContext: security.container,
-      },
-      crds: { enable: false },
-      global: {
-        podSecurityContext: security.pod,
+        crds: { enable: false },
+        global: {
+          podSecurityContext: security.pod,
+        },
       },
     },
-  });
+  );
 
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(
@@ -102,7 +105,7 @@ loki.write "default" {
     ...dashboardConfigMaps(h.app, mixin.dashboards),
   );
 
-  ns.vpa({ kind: "DaemonSet", name: "alloy" });
+  chart.find("DaemonSet", "alloy").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

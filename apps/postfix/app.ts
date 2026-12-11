@@ -9,60 +9,63 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm("https://bokysan.github.io/docker-postfix/mail?version=5.2.1", {
-    release: "postfix",
-    values: {
-      config: {
-        general: {
-          ALLOW_EMPTY_SENDER_DOMAINS: "true",
-          RELAYHOST: "[smtp.mailgun.org]:587",
-          RELAYHOST_USERNAME: "noreply@cluster.fiola.dev",
+  const chart = await ns.helm(
+    "https://bokysan.github.io/docker-postfix/mail?version=5.2.1",
+    {
+      release: "postfix",
+      values: {
+        config: {
+          general: {
+            ALLOW_EMPTY_SENDER_DOMAINS: "true",
+            RELAYHOST: "[smtp.mailgun.org]:587",
+            RELAYHOST_USERNAME: "noreply@cluster.fiola.dev",
+          },
         },
-      },
-      existingSecret: "secrets",
-      metrics: { enabled: true, serviceMonitor: { enabled: true } },
-      recreateOnRedeploy: false,
-      container: {
-        postfix: {
-          securityContext: {
-            allowPrivilegeEscalation: false,
-            capabilities: {
-              drop: ["ALL"],
-              add: [
-                "CHOWN",
-                "DAC_OVERRIDE",
-                "NET_BIND_SERVICE",
-                "SYS_CHROOT",
-                "SETGID",
-                "SETUID",
-              ],
+        existingSecret: "secrets",
+        metrics: { enabled: true, serviceMonitor: { enabled: true } },
+        recreateOnRedeploy: false,
+        container: {
+          postfix: {
+            securityContext: {
+              allowPrivilegeEscalation: false,
+              capabilities: {
+                drop: ["ALL"],
+                add: [
+                  "CHOWN",
+                  "DAC_OVERRIDE",
+                  "NET_BIND_SERVICE",
+                  "SYS_CHROOT",
+                  "SETGID",
+                  "SETUID",
+                ],
+              },
+              runAsNonRoot: false,
+              runAsUser: 0,
+              runAsGroup: 0,
             },
+          },
+        },
+        persistence: { enabled: false },
+        pod: {
+          annotations: { "app.kubernetes.io/name": "postfix" },
+          securityContext: {
+            fsGroup: 0,
             runAsNonRoot: false,
             runAsUser: 0,
             runAsGroup: 0,
+            seccompProfile: { type: "RuntimeDefault" },
           },
         },
+        resources: null,
       },
-      persistence: { enabled: false },
-      pod: {
-        annotations: { "app.kubernetes.io/name": "postfix" },
-        securityContext: {
-          fsGroup: 0,
-          runAsNonRoot: false,
-          runAsUser: 0,
-          runAsGroup: 0,
-          seccompProfile: { type: "RuntimeDefault" },
-        },
-      },
-      resources: null,
     },
-  });
+  );
 
   ns.templatedSecrets("secrets", {
     RELAYHOST_PASSWORD: h.secretRef("mailgun-smtp-password"),
   });
 
-  ns.vpa({ kind: "StatefulSet", name: "postfix-mail" });
+  chart.find("StatefulSet", "postfix-mail").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

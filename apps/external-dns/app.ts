@@ -14,7 +14,7 @@ export const app: AppFunction = async (h) => {
     "registry.k8s.io/external-dns/external-dns:v0.24.0",
   );
 
-  await ns.helm(
+  const mikrotik = await ns.helm(
     "https://kubernetes-sigs.github.io/external-dns/external-dns?version=1.24.0",
     {
       release: "external-dns-mikrotik",
@@ -67,7 +67,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  await ns.helm(
+  const cloudflare = await ns.helm(
     "https://kubernetes-sigs.github.io/external-dns/external-dns?version=1.24.0",
     {
       release: "external-dns-cloudflare",
@@ -150,9 +150,9 @@ export const app: AppFunction = async (h) => {
     ]),
   );
 
-  ns.vpa({ kind: "Deployment", name: "external-dns-mikrotik" });
+  mikrotik.find("Deployment", "external-dns-mikrotik").vpa();
 
-  ns.vpa({ kind: "Deployment", name: "external-dns-cloudflare" });
+  cloudflare.find("Deployment", "external-dns-cloudflare").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

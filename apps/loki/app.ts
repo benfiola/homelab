@@ -31,129 +31,132 @@ export const app: AppFunction = async (h) => {
     },
   });
 
-  await ns.helm("https://grafana.github.io/helm-charts/loki?version=7.7.0", {
-    values: {
-      clusterLabelOverride: "cluster.fiola.dev",
-      backend: { replicas: 0 },
-      deploymentMode: "SingleBinary",
-      gateway: {
-        livenessProbe: {
-          httpGet: { path: "/", port: "http-metrics" },
-          timeoutSeconds: 5,
-          failureThreshold: 6,
-        },
-        containerSecurityContext: security.container,
-        podSecurityContext: security.pod,
-      },
-      loki: {
-        analytics: { reporting_enabled: false },
-        auth_enabled: false,
-        commonConfig: { replication_factor: 1 },
-        compactor: { delete_request_store: "s3", retention_enabled: true },
-        containerSecurityContext: security.container,
-        ingester: { chunk_encoding: "snappy" },
-        livenessProbe: {
-          httpGet: {
-            path: "/loki/api/v1/status/buildinfo",
-            port: "http-metrics",
+  const chart = await ns.helm(
+    "https://grafana.github.io/helm-charts/loki?version=7.7.0",
+    {
+      values: {
+        clusterLabelOverride: "cluster.fiola.dev",
+        backend: { replicas: 0 },
+        deploymentMode: "SingleBinary",
+        gateway: {
+          livenessProbe: {
+            httpGet: { path: "/", port: "http-metrics" },
+            timeoutSeconds: 5,
+            failureThreshold: 6,
           },
-          timeoutSeconds: 5,
-          failureThreshold: 6,
+          containerSecurityContext: security.container,
+          podSecurityContext: security.pod,
         },
-        limits_config: {
-          allow_structured_metadata: true,
-          retention_period: "168h",
-          max_query_series: 5000,
-          split_instant_metric_queries_by_interval: "24h",
-          retention_stream: [
-            {
-              selector: '{namespace="cilium", container="hubble-flows"}',
-              priority: 1,
-              period: "2160h",
+        loki: {
+          analytics: { reporting_enabled: false },
+          auth_enabled: false,
+          commonConfig: { replication_factor: 1 },
+          compactor: { delete_request_store: "s3", retention_enabled: true },
+          containerSecurityContext: security.container,
+          ingester: { chunk_encoding: "snappy" },
+          livenessProbe: {
+            httpGet: {
+              path: "/loki/api/v1/status/buildinfo",
+              port: "http-metrics",
             },
-          ],
-          volume_enabled: true,
-        },
-        pattern_ingester: { enabled: true },
-        podSecurityContext: security.pod,
-        // the flows dashboard (apps/cilium) runs an instant query over its whole range, which loki
-        // splits into one sub-query per split interval; with one worker they run strictly in series
-        querier: { max_concurrent: 4 },
-        schemaConfig: {
-          configs: [
-            {
-              from: "2024-04-01",
-              index: { prefix: "loki_index_", period: "24h" },
-              object_store: "s3",
-              schema: "v13",
-              store: "tsdb",
+            timeoutSeconds: 5,
+            failureThreshold: 6,
+          },
+          limits_config: {
+            allow_structured_metadata: true,
+            retention_period: "168h",
+            max_query_series: 5000,
+            split_instant_metric_queries_by_interval: "24h",
+            retention_stream: [
+              {
+                selector: '{namespace="cilium", container="hubble-flows"}',
+                priority: 1,
+                period: "2160h",
+              },
+            ],
+            volume_enabled: true,
+          },
+          pattern_ingester: { enabled: true },
+          podSecurityContext: security.pod,
+          // the flows dashboard (apps/cilium) runs an instant query over its whole range, which loki
+          // splits into one sub-query per split interval; with one worker they run strictly in series
+          querier: { max_concurrent: 4 },
+          schemaConfig: {
+            configs: [
+              {
+                from: "2024-04-01",
+                index: { prefix: "loki_index_", period: "24h" },
+                object_store: "s3",
+                schema: "v13",
+                store: "tsdb",
+              },
+            ],
+          },
+          storage: {
+            bucketNames: {
+              admin: "loki-admin",
+              chunks: "loki-chunks",
+              ruler: "loki-ruler",
             },
-          ],
-        },
-        storage: {
-          bucketNames: {
-            admin: "loki-admin",
-            chunks: "loki-chunks",
-            ruler: "loki-ruler",
-          },
-          type: "s3",
-          s3: {
-            accessKeyId: "${S3_ACCESS_KEY_ID}",
-            endpoint: "garage.garage.svc:3900",
-            insecure: true,
-            region: "garage",
-            s3ForcePathStyle: true,
-            secretAccessKey: "${S3_SECRET_ACCESS_KEY}",
+            type: "s3",
+            s3: {
+              accessKeyId: "${S3_ACCESS_KEY_ID}",
+              endpoint: "garage.garage.svc:3900",
+              insecure: true,
+              region: "garage",
+              s3ForcePathStyle: true,
+              secretAccessKey: "${S3_SECRET_ACCESS_KEY}",
+            },
           },
         },
-      },
-      lokiCanary: { enabled: false },
-      memcached: {
-        containerSecurityContext: security.container,
-        podSecurityContext: security.pod,
-      },
-      minio: { enabled: false },
-      monitoring: {
-        dashboards: { enabled: true, annotations: { grafana_folder: h.app } },
-        rules: { enabled: true },
-        serviceMonitor: { enabled: true },
-      },
-      resultsCache: {
-        resources: { requests: { memory: "128Mi" }, limits: null },
-      },
-      chunksCache: {
-        resources: { requests: { memory: "3072Mi" }, limits: null },
-      },
-      read: { replicas: 0 },
-      singleBinary: {
-        extraArgs: ["--config.expand-env=true"],
-        extraEnv: [
-          {
-            name: "S3_ACCESS_KEY_ID",
-            valueFrom: {
-              secretKeyRef: {
-                name: key.secret,
-                key: key.accessKeyIdKey,
+        lokiCanary: { enabled: false },
+        memcached: {
+          containerSecurityContext: security.container,
+          podSecurityContext: security.pod,
+        },
+        minio: { enabled: false },
+        monitoring: {
+          dashboards: { enabled: true, annotations: { grafana_folder: h.app } },
+          rules: { enabled: true },
+          serviceMonitor: { enabled: true },
+        },
+        resultsCache: {
+          resources: { requests: { memory: "128Mi" }, limits: null },
+        },
+        chunksCache: {
+          resources: { requests: { memory: "3072Mi" }, limits: null },
+        },
+        read: { replicas: 0 },
+        singleBinary: {
+          extraArgs: ["--config.expand-env=true"],
+          extraEnv: [
+            {
+              name: "S3_ACCESS_KEY_ID",
+              valueFrom: {
+                secretKeyRef: {
+                  name: key.secret,
+                  key: key.accessKeyIdKey,
+                },
               },
             },
-          },
-          {
-            name: "S3_SECRET_ACCESS_KEY",
-            valueFrom: {
-              secretKeyRef: {
-                name: key.secret,
-                key: key.secretAccessKeyKey,
+            {
+              name: "S3_SECRET_ACCESS_KEY",
+              valueFrom: {
+                secretKeyRef: {
+                  name: key.secret,
+                  key: key.secretAccessKeyKey,
+                },
               },
             },
-          },
-        ],
-        persistence: { storageClass: "standard" },
-        replicas: 1,
+          ],
+          persistence: { storageClass: "standard" },
+          replicas: 1,
+        },
+        test: { enabled: false },
+        write: { replicas: 0 },
       },
-      test: { enabled: false },
-      write: { replicas: 0 },
     },
-  });
+  );
 
   ns.garageBucket(`${h.app}-admin`, [key]);
   ns.garageBucket(`${h.app}-chunks`, [key]);
@@ -189,10 +192,10 @@ export const app: AppFunction = async (h) => {
     });
   });
 
-  ns.vpa({ kind: "StatefulSet", name: "loki-chunks-cache" });
-  ns.vpa({ kind: "StatefulSet", name: "loki" });
-  ns.vpa({ kind: "Deployment", name: "loki-gateway" });
-  ns.vpa({ kind: "StatefulSet", name: "loki-results-cache" });
+  chart.find("StatefulSet", "loki-chunks-cache").vpa();
+  chart.find("StatefulSet", "loki").vpa();
+  chart.find("Deployment", "loki-gateway").vpa();
+  chart.find("StatefulSet", "loki-results-cache").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

@@ -7,7 +7,7 @@ import {
 
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ external: true });
-  await ns.kustomize(
+  const bundle = await ns.kustomize(
     "github.com/piraeusdatastore/piraeus-operator/config/default?ref=v2.12.1",
     {
       labels: { "app.kubernetes.io/name": h.app },
@@ -18,8 +18,8 @@ export const app: AppFunction = async (h) => {
     "github.com/piraeusdatastore/piraeus-operator/config/extras/monitoring?ref=v2.12.1",
   );
 
-  ns.vpa({ kind: "Deployment", name: "piraeus-operator-controller-manager" });
-  ns.vpa({ kind: "Deployment", name: "piraeus-operator-gencert" });
+  bundle.find("Deployment", "piraeus-operator-controller-manager").vpa();
+  bundle.find("Deployment", "piraeus-operator-gencert").vpa();
 
   // no limits: the autoscaler sizes requests
   h.postRender((e) => {

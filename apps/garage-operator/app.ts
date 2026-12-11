@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "oci://ghcr.io/rajsinghtech/charts/garage-operator?version=0.9.9",
     {
       values: {
@@ -23,7 +23,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "garage-operator" });
+  chart.find("Deployment", "garage-operator").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

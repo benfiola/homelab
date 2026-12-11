@@ -15,18 +15,21 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm("oci://quay.io/jetstack/charts/cert-manager?version=v1.21.3", {
-    values: {
-      config: {
-        apiVersion: "controller.config.cert-manager.io/v1alpha1",
-        kind: "ControllerConfiguration",
-        featureGates: { ListenerSets: true },
-        gatewayAPI: { enabled: true, enableListenerSet: true },
+  const chart = await ns.helm(
+    "oci://quay.io/jetstack/charts/cert-manager?version=v1.21.3",
+    {
+      values: {
+        config: {
+          apiVersion: "controller.config.cert-manager.io/v1alpha1",
+          kind: "ControllerConfiguration",
+          featureGates: { ListenerSets: true },
+          gatewayAPI: { enabled: true, enableListenerSet: true },
+        },
+        crds: { enabled: true, keep: false },
+        prometheus: { servicemonitor: { enabled: true } },
       },
-      crds: { enabled: true, keep: false },
-      prometheus: { servicemonitor: { enabled: true } },
     },
-  });
+  );
 
   ns.add({
     apiVersion: "cert-manager.io/v1",
@@ -90,11 +93,11 @@ export const app: AppFunction = async (h) => {
     });
   });
 
-  ns.vpa({ kind: "Deployment", name: "cert-manager" });
+  chart.find("Deployment", "cert-manager").vpa();
 
-  ns.vpa({ kind: "Deployment", name: "cert-manager-cainjector" });
+  chart.find("Deployment", "cert-manager-cainjector").vpa();
 
-  ns.vpa({ kind: "Deployment", name: "cert-manager-webhook" });
+  chart.find("Deployment", "cert-manager-webhook").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

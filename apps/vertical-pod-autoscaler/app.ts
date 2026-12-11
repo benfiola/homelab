@@ -43,21 +43,11 @@ export const app: AppFunction = async (h) => {
   }
 
   const advisory = { advisory: true };
-  ns.vpa(
-    {
-      kind: "Deployment",
-      name: "vertical-pod-autoscaler-admission-controller",
-    },
-    advisory,
-  );
-  ns.vpa(
-    { kind: "Deployment", name: "vertical-pod-autoscaler-recommender" },
-    advisory,
-  );
-  ns.vpa(
-    { kind: "Deployment", name: "vertical-pod-autoscaler-updater" },
-    advisory,
-  );
+  chart
+    .find("Deployment", "vertical-pod-autoscaler-admission-controller")
+    .vpa(advisory);
+  chart.find("Deployment", "vertical-pod-autoscaler-recommender").vpa(advisory);
+  chart.find("Deployment", "vertical-pod-autoscaler-updater").vpa(advisory);
 };
 
 export const network: NetworkFunction = (n) => {

@@ -28,7 +28,7 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://charts.external-secrets.io/external-secrets?version=2.15.0",
     {
       values: {
@@ -225,10 +225,10 @@ export const app: AppFunction = async (h) => {
     ]),
   );
 
-  ns.vpa({ kind: "Deployment", name: "external-secrets" });
-  ns.vpa({ kind: "Deployment", name: "external-secrets-cert-controller" });
-  ns.vpa({ kind: "Deployment", name: "external-secrets-webhook" });
-  ns.vpa(sdkServer);
+  chart.find("Deployment", "external-secrets").vpa();
+  chart.find("Deployment", "external-secrets-cert-controller").vpa();
+  chart.find("Deployment", "external-secrets-webhook").vpa();
+  sdkServer.vpa();
 };
 
 export const network: NetworkFunction = (n) => {

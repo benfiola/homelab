@@ -31,7 +31,7 @@ export const app: AppFunction = (h) => {
     annotations: { grafana_folder: h.app },
   });
 
-  ns.vpa(workload);
+  workload.vpa();
 };
 
 export const network: NetworkFunction = (n) => {

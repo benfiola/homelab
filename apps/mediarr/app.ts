@@ -43,6 +43,9 @@ export const app: AppFunction = async (h) => {
   const toolbox = h.images.toolbox;
   const data = { pvc: { name: "media" } };
   const linuxserver = { PUID: "1000", PGID: "1000", TZ: h.timezone };
+  // linuxserver images run as root and write their files as PUID 1000, group root: their backups
+  // run as that owner, not as the workload, to read every file
+  const linuxserverFiles = { securityContext: { uid: 1000, gid: 0 } };
   // the *arr apps' shared settings
   const arr = (name: string) => ({
     [`${name}__APP__INSTANCENAME`]: name[0] + name.slice(1).toLowerCase(),
@@ -188,6 +191,8 @@ export const app: AppFunction = async (h) => {
     });
   addWaitForDataInitContainer(sonarr);
   sonarr.service({ web: 8989 });
+  sonarr.volumeBackup("config", linuxserverFiles);
+  sonarr.vpa();
 
   const radarr = ns
     .statefulSet("radarr", {
@@ -211,6 +216,8 @@ export const app: AppFunction = async (h) => {
     });
   addWaitForDataInitContainer(radarr);
   radarr.service({ web: 7878 });
+  radarr.volumeBackup("config", linuxserverFiles);
+  radarr.vpa();
 
   const prowlarr = ns
     .statefulSet("prowlarr", {
@@ -225,17 +232,22 @@ export const app: AppFunction = async (h) => {
       ...h.probes({ http: { path: "/ping", port: 9696 } }),
     });
   prowlarr.service({ web: 9696 });
+  prowlarr.volumeBackup("config", linuxserverFiles);
+  prowlarr.vpa();
 
-  ns.statefulSet("profilarr", {
-    securityContext: { uid: 1000, gid: 1000 },
-    volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
-  }).addContainer("profilarr", {
-    image: "ghcr.io/dictionarry-hub/profilarr:2.3.1",
-    containerPorts: { web: 6868 },
-    env: { ...linuxserver, AUTH: "off" },
-    volumeMounts: { config: "/config" },
-    ...h.probes({ http: { path: "/api/v1/health", port: 6868 } }),
-  });
+  const profilarr = ns
+    .statefulSet("profilarr", {
+      securityContext: { uid: 1000, gid: 1000 },
+      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
+    })
+    .addContainer("profilarr", {
+      image: "ghcr.io/dictionarry-hub/profilarr:2.3.1",
+      containerPorts: { web: 6868 },
+      env: { ...linuxserver, AUTH: "off" },
+      volumeMounts: { config: "/config" },
+      ...h.probes({ http: { path: "/api/v1/health", port: 6868 } }),
+    });
+  profilarr.volumeBackup("config");
 
   const maintainerr = ns
     .statefulSet("maintainerr", {
@@ -252,6 +264,8 @@ export const app: AppFunction = async (h) => {
         { ready: { http: { path: "/api/health/ready", port: 6246 } } },
       ),
     });
+  maintainerr.volumeBackup("config");
+  maintainerr.vpa();
 
   const seerr = ns
     .statefulSet("seerr", {
@@ -265,6 +279,8 @@ export const app: AppFunction = async (h) => {
       ...h.probes({ http: { path: "/api/v1/status", port: 5055 } }),
     });
   const seerrService = seerr.service({ web: 5055 });
+  seerr.volumeBackup("config");
+  seerr.vpa();
 
   const jellyfin = ns
     .statefulSet("jellyfin", {
@@ -302,6 +318,8 @@ export const app: AppFunction = async (h) => {
     });
   addWaitForDataInitContainer(jellyfin);
   const jellyfinService = jellyfin.service({ web: 8096 });
+  jellyfin.volumeBackup("config", linuxserverFiles);
+  jellyfin.vpa();
 
   const sabnzbd = ns
     .statefulSet("sabnzbd", {
@@ -326,6 +344,8 @@ export const app: AppFunction = async (h) => {
   addVpnSidecar(sabnzbd, { firewallInputPorts: [8080] });
   addWaitForDataInitContainer(sabnzbd);
   sabnzbd.service({ web: 8080 });
+  sabnzbd.volumeBackup("config", linuxserverFiles);
+  sabnzbd.vpa();
 
   // unpackerr watches the usenet downloads of an app, and deletes the whole download (archives
   // included) once the app has imported it or dropped it from its queue
@@ -357,6 +377,7 @@ export const app: AppFunction = async (h) => {
       ...h.probes({ tcp: { port: 5656 } }),
     });
   addWaitForDataInitContainer(unpackerr);
+  unpackerr.vpa();
 
   const scrape = (
     name: "sonarr" | "radarr" | "prowlarr" | "sabnzbd" | "seerr" | "jellyfin",
@@ -381,6 +402,7 @@ export const app: AppFunction = async (h) => {
       readiness: { http: { path: "/metrics", port: 7100 }, timeoutSeconds: 5 },
     });
   scraparr.podMonitor("metrics");
+  scraparr.vpa();
 
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(...dashboardConfigMaps(h.app, mixin.dashboards));
@@ -459,20 +481,6 @@ export const app: AppFunction = async (h) => {
       nasShareAlerts("mediarr", "media"),
     ]),
   );
-
-  for (const workload of [
-    scraparr,
-    sonarr,
-    radarr,
-    prowlarr,
-    maintainerr,
-    seerr,
-    jellyfin,
-    sabnzbd,
-    unpackerr,
-  ]) {
-    ns.vpa(workload);
-  }
 
   ns.httpRoute("friends", "discover.fiola.dev").match(seerrService, 5055);
   ns.httpRoute("friends", "watch.fiola.dev").match(

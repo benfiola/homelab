@@ -105,7 +105,7 @@ export const app: AppFunction = (h) => {
 
   workload.service({ web: 8080 });
   workload.podMonitor("web");
-  ns.vpa(workload);
+  workload.vpa();
 };
 
 export const network: NetworkFunction = (n) => {

@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm(
+  const chart = await ns.helm(
     "oci://registry.k8s.io/nfd/charts/node-feature-discovery?version=0.20.1",
     {
       values: {
@@ -23,9 +23,9 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "node-feature-discovery-master" });
+  chart.find("Deployment", "node-feature-discovery-master").vpa();
 
-  ns.vpa({ kind: "Deployment", name: "node-feature-discovery-gc" });
+  chart.find("Deployment", "node-feature-discovery-gc").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

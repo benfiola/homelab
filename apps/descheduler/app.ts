@@ -10,7 +10,7 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://kubernetes-sigs.github.io/descheduler/descheduler?version=0.37.0",
     {
       values: {
@@ -86,7 +86,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "descheduler" });
+  chart.find("Deployment", "descheduler").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

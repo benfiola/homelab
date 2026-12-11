@@ -50,10 +50,8 @@ after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 const withoutNamespace = (objects: any[]) =>
   objects.filter((o) => o.kind !== "Namespace");
 
-const kinds = async (h: App) =>
-  withoutNamespace(await h.objects()).map(
-    (o) => `${o.kind}/${o.metadata.name}`,
-  );
+const kinds = (h: App) =>
+  withoutNamespace(h.objects()).map((o) => `${o.kind}/${o.metadata.name}`);
 
 describe("App", () => {
   test("collects everything created through it, in creation order", async () => {
@@ -64,8 +62,8 @@ describe("App", () => {
       .deployment("web")
       .addContainer("web", { image: "image:1" });
     workload.service({ http: 80 });
-    ns.vpa(workload);
-    assert.deepEqual(await kinds(h), [
+    workload.vpa();
+    assert.deepEqual(kinds(h), [
       "ConfigMap/one",
       "Deployment/web",
       "Service/web",
@@ -78,7 +76,7 @@ describe("App", () => {
     const workload = h.namespace().statefulSet("web");
     workload.addContainer("first", { image: "image:1" });
     workload.addContainer("second", { image: "image:2" });
-    const [object] = withoutNamespace(await h.objects());
+    const [object] = withoutNamespace(h.objects());
     assert.deepEqual(
       object.spec.template.spec.containers.map((c: any) => c.name),
       ["first", "second"],
@@ -92,12 +90,12 @@ describe("App", () => {
     const route = ns.httpRoute("family", "web.fiola.dev");
     route.match(service, 80, { path: "/a" });
     route.match(service, 80, { path: "/b" });
-    const http = (await h.objects()).find((o) => o.kind === "HTTPRoute")!;
+    const http = h.objects().find((o) => o.kind === "HTTPRoute")!;
     assert.deepEqual(
       http.spec.rules.map((r: any) => r.matches[0].path.value),
       ["/a", "/b"],
     );
-    assert.ok((await kinds(h)).includes("ListenerSet/web.fiola.dev"));
+    assert.ok(kinds(h).includes("ListenerSet/web.fiola.dev"));
   });
 
   test("registers tcp routes and the vpa of a workload or a plain target", async () => {
@@ -111,12 +109,12 @@ describe("App", () => {
       { kind: "Service", name: "web" },
       9000,
     );
-    ns.vpa(workload);
+    workload.vpa();
     ns.vpa(
       { kind: "Rollout", name: "x", apiVersion: "argoproj.io/v1alpha1" },
       { advisory: true },
     );
-    const objects = await h.objects();
+    const objects = h.objects();
     assert.ok(objects.some((o) => o.kind === "TCPRoute"));
     const vpas = objects.filter((o) => o.kind === "VerticalPodAutoscaler");
     assert.equal(vpas[0].spec.targetRef.apiVersion, "apps/v1");
@@ -125,17 +123,17 @@ describe("App", () => {
   });
 
   describe("secrets", () => {
-    const via = async (app: string, use: (h: App) => void) => {
+    const via = (app: string, use: (h: App) => void) => {
       const h = new App(app, `/apps/${app}`);
       use(h);
       return h;
     };
 
     test("an app names its Secret and lists its keys, and is given a store and a push in external-secrets-operator", async () => {
-      const h = await via("web", (h) =>
+      const h = via("web", (h) =>
         h.namespace().secrets("credentials", ["token"]),
       );
-      const objects = withoutNamespace(await h.objects());
+      const objects = withoutNamespace(h.objects());
       assert.deepEqual(
         objects.map((o) => `${o.kind}/${o.metadata.name}`),
         ["SecretStore/web", "PushSecret/web-credentials"],
@@ -147,13 +145,11 @@ describe("App", () => {
     });
 
     test("an app generates a value once, however often it is asked, in the namespace of the ESO", async () => {
-      const h = await via("db", (h) => {
+      const h = via("db", (h) => {
         h.stringSecret("password");
         h.stringSecret("password");
       });
-      const generated = (await h.objects()).filter(
-        (o) => o.kind === "ExternalSecret",
-      );
+      const generated = h.objects().filter((o) => o.kind === "ExternalSecret");
       assert.deepEqual(
         generated.map((o) => o.metadata.name),
         ["generated-db-password"],
@@ -166,7 +162,7 @@ describe("App", () => {
 
     test("entries name a key, and can take it from another section under another name", async () => {
       let credentials: ReturnType<Namespace["secrets"]> | undefined;
-      const h = await via("web", (h) => {
+      const h = via("web", (h) => {
         credentials = h
           .namespace()
           .secrets("credentials", [
@@ -174,8 +170,8 @@ describe("App", () => {
             { key: "password", from: "db", as: "db-password" },
           ]);
       });
-      const { data } = (await h.objects()).find((o) => o.kind === "PushSecret")!
-        .spec.template;
+      const { data } = h.objects().find((o) => o.kind === "PushSecret")!.spec
+        .template;
       assert.deepEqual(Object.keys(data), ["token", "db-password"]);
       assert.match(data.token, /"web"/);
       assert.match(data["db-password"], /"db"/);
@@ -187,20 +183,21 @@ describe("App", () => {
     });
 
     test("a Secret can't have a key twice", async () => {
-      await assert.rejects(
-        via("web", (h) => {
-          h.namespace().secrets("credentials", [
-            "token",
-            { key: "other", as: "token" },
-          ]);
-        }),
+      assert.throws(
+        () =>
+          via("web", (h) => {
+            h.namespace().secrets("credentials", [
+              "token",
+              { key: "other", as: "token" },
+            ]);
+          }),
         /'token' twice/,
       );
     });
 
     test("the keys are read through the Secret it returns", async () => {
       let credentials: ReturnType<Namespace["secrets"]> | undefined;
-      await via("web", (h) => {
+      via("web", (h) => {
         credentials = h.namespace().secrets("credentials", ["token"]);
       });
       assert.deepEqual((credentials as any).key("token"), {
@@ -209,21 +206,21 @@ describe("App", () => {
     });
 
     test("an app that names its namespace is pushed to that namespace", async () => {
-      const h = await via("web", (h) => {
+      const h = via("web", (h) => {
         h.namespace({ name: "elsewhere" }).secrets("credentials", ["token"]);
       });
-      const [store, push] = withoutNamespace(await h.objects());
+      const [store, push] = withoutNamespace(h.objects());
       assert.equal(store.spec.provider.kubernetes.remoteNamespace, "elsewhere");
       assert.equal(push.metadata.name, "elsewhere-credentials");
     });
 
     test("the store is added once, however many Secrets are pushed", async () => {
-      const h = await via("mail", (h) => {
+      const h = via("mail", (h) => {
         const ns = h.namespace();
         ns.secrets("one", ["a"]);
         ns.templatedSecrets("two", { B: h.secretRef("b") });
       });
-      assert.deepEqual(await kinds(h), [
+      assert.deepEqual(kinds(h), [
         "SecretStore/mail",
         "PushSecret/mail-one",
         "PushSecret/mail-two",
@@ -231,13 +228,13 @@ describe("App", () => {
     });
 
     test("a Secret can be put in another namespace, which gets a store of its own", async () => {
-      const h = await via("cilium", (h) => {
+      const h = via("cilium", (h) => {
         h.namespace().secrets("credentials", ["a"]);
         const secrets = h.namespace({ name: "cilium-secrets" });
         secrets.secrets("elsewhere-credentials", ["a"]);
         secrets.templatedSecrets("rendered", { B: h.secretRef("b") });
       });
-      const objects = withoutNamespace(await h.objects());
+      const objects = withoutNamespace(h.objects());
       assert.deepEqual(
         objects.map((o) => `${o.kind}/${o.metadata.name}`),
         [
@@ -255,10 +252,10 @@ describe("App", () => {
     });
 
     test("a section other than the app's own can be read", async () => {
-      const h = await via("web", (h) => {
+      const h = via("web", (h) => {
         h.namespace().secrets("shared", ["token"], { from: "shared-app" });
       });
-      const push = withoutNamespace(await h.objects())[1];
+      const push = withoutNamespace(h.objects())[1];
       assert.equal(
         push.spec.template.data.token,
         secretRef("token", "shared-app"),
@@ -266,8 +263,8 @@ describe("App", () => {
     });
 
     test("the same Secret can't be pushed twice", async () => {
-      await assert.rejects(
-        async () =>
+      assert.throws(
+        () =>
           via("mail", (h) => {
             const ns = h.namespace();
             ns.secrets("one", ["a"]);
@@ -285,8 +282,8 @@ describe("App", () => {
     });
 
     test("assets are synced with bucket-sync's credentials, pushed from its own section", async () => {
-      const h = await via("llama-cpp", (h) => h.namespace().assetsServer());
-      const objects = withoutNamespace(await h.objects());
+      const h = via("llama-cpp", (h) => h.namespace().assetsServer());
+      const objects = withoutNamespace(h.objects());
       const push = objects.find((o) => o.kind === "PushSecret")!;
       assert.equal(
         push.metadata.name,
@@ -304,13 +301,13 @@ describe("App", () => {
     });
 
     test("the assets server is found in the app's namespace, wherever that is", async () => {
-      const named = async (namespaceName?: string) => {
+      const named = (namespaceName?: string) => {
         const h = new App("llama-cpp", "/apps/llama-cpp");
         return h.namespace({ name: namespaceName }).assetsServer().url;
       };
-      assert.equal(await named(), "http://assets-server.llama-cpp.svc:8080");
+      assert.equal(named(), "http://assets-server.llama-cpp.svc:8080");
       assert.equal(
-        await named("elsewhere"),
+        named("elsewhere"),
         "http://assets-server.elsewhere.svc:8080",
       );
     });
@@ -324,7 +321,7 @@ describe("App", () => {
     const config = h.namespace().configMap("web-config", h.files("a.conf"));
     assert.equal(config.metadata.name, "web-config");
     assert.deepEqual(config.data, { "a.conf": "hello\n" });
-    assert.deepEqual(await kinds(h), ["ConfigMap/web-config"]);
+    assert.deepEqual(kinds(h), ["ConfigMap/web-config"]);
   });
 
   test("configMap takes labels and annotations, and adds neither by default", () => {
@@ -346,7 +343,7 @@ describe("App", () => {
   test("nasVolume adds a volume and its claim", async () => {
     const h = new App("web", "/apps/web");
     h.namespace().nasVolume("media");
-    assert.deepEqual(await kinds(h), [
+    assert.deepEqual(kinds(h), [
       "PersistentVolume/media",
       "PersistentVolumeClaim/media",
     ]);
@@ -355,12 +352,12 @@ describe("App", () => {
   test("volumeBackup adds the backup and the Secret it reads, pushed into the app's namespace", async () => {
     const h = new App("web", "/apps/web");
     h.namespace().volumeBackup("config", { schedule: "0 3 * * *" });
-    assert.deepEqual(await kinds(h), [
+    assert.deepEqual(kinds(h), [
       "SecretStore/web",
       "PushSecret/web-volsync-mover-config",
       "ReplicationSource/config",
     ]);
-    const [, push, source] = withoutNamespace(await h.objects());
+    const [, push, source] = withoutNamespace(h.objects());
     assert.equal(
       push.spec.template.data.RESTIC_REPOSITORY.includes("/web/config"),
       true,
@@ -371,12 +368,40 @@ describe("App", () => {
   test("volumeBackup of a PVC in another namespace uses that namespace for the repository too", async () => {
     const h = new App("web", "/apps/web");
     h.namespace({ name: "other" }).volumeBackup("config");
-    const [store, push, source] = withoutNamespace(await h.objects());
+    const [store, push, source] = withoutNamespace(h.objects());
     assert.equal(store.metadata.name, "other");
     assert.equal(push.metadata.name, "other-volsync-mover-config");
     assert.equal(source.metadata.namespace, "other");
     assert.ok(
       push.spec.template.data.RESTIC_REPOSITORY.endsWith("/other/config"),
+    );
+  });
+
+  test("a workload backs up a volume's PVC as its pods' user, unless told otherwise", async () => {
+    const h = new App("web", "/apps/web");
+    const claim = { pvc: { size: "1Gi", storageClass: "s" } };
+    h.namespace()
+      .statefulSet("db", {
+        securityContext: { uid: 0, gid: 0, caps: ["CHOWN"] },
+        volumes: { data: claim, logs: claim },
+      })
+      .volumeBackup("data")
+      .volumeBackup("logs", {
+        securityContext: { uid: 1000, gid: 0 },
+        schedule: "0 3 * * *",
+      });
+    const sources = h.objects().filter((o) => o.kind === "ReplicationSource");
+    assert.deepEqual(
+      sources.map((s) => [
+        s.spec.sourcePVC,
+        s.spec.restic.moverSecurityContext.runAsUser,
+        s.spec.restic.moverSecurityContext.runAsGroup,
+        s.spec.trigger.schedule,
+      ]),
+      [
+        ["data-db-0", 0, 0, "0 12 * * *"],
+        ["logs-db-0", 1000, 0, "0 3 * * *"],
+      ],
     );
   });
 });
@@ -385,12 +410,12 @@ describe("App.namespace", () => {
   test("creates the app's namespace, privileged on request", async () => {
     const h = new App("web", "/apps/web");
     h.namespace();
-    const [plain] = await h.objects();
+    const [plain] = h.objects();
     assert.deepEqual(plain.metadata, { name: "web", namespace: "web" });
 
     const h2 = new App("web", "/apps/web");
     h2.namespace({ privileged: true });
-    const [privileged] = await h2.objects();
+    const [privileged] = h2.objects();
     assert.equal(
       privileged.metadata.labels["pod-security.kubernetes.io/enforce"],
       "privileged",
@@ -407,7 +432,7 @@ describe("App.namespace", () => {
     const h = new App("web", "/apps/web");
     const ns = h.namespace({ name: "other", external: true });
     ns.configMap("cfg", {});
-    const objects = await h.objects();
+    const objects = h.objects();
     assert.equal(
       objects.some((o) => o.kind === "Namespace"),
       false,
@@ -435,7 +460,7 @@ describe("App.manifest and App.postRender", () => {
       kind: "ConfigMap",
       metadata: { name: "after" },
     });
-    assert.deepEqual(await kinds(h), [
+    assert.deepEqual(kinds(h), [
       "Deployment/web",
       "ServiceAccount/web",
       "ClusterRoleBinding/web",
@@ -455,7 +480,7 @@ describe("App.manifest and App.postRender", () => {
       await h
         .namespace({ name: "moved" })
         .kustomize(server.url("deployment.yaml"));
-      const objects = await h.objects();
+      const objects = h.objects();
       const find = (kind: string) => objects.find((o) => o.kind === kind)!;
       assert.equal(find("Deployment").metadata.namespace, "moved");
       assert.equal(find("ClusterRoleBinding").subjects[0].namespace, "moved");
@@ -470,7 +495,7 @@ describe("App.manifest and App.postRender", () => {
       await h.namespace().kustomize(server.url("deployment.yaml"), {
         labels: { "app.kubernetes.io/name": "web" },
       });
-      const d = (await h.objects()).find((o) => o.kind === "Deployment")!;
+      const d = h.objects().find((o) => o.kind === "Deployment")!;
       assert.equal(d.metadata.labels["app.kubernetes.io/name"], "web");
       assert.equal(
         d.spec.selector.matchLabels["app.kubernetes.io/name"],
@@ -500,7 +525,7 @@ describe("App.manifest and App.postRender", () => {
       }).spec.template.spec.containers[0].image = "web:2";
     });
     await h.namespace().manifest("manifest.yaml");
-    const [d] = withoutNamespace(await h.objects());
+    const [d] = withoutNamespace(h.objects());
     assert.equal(d.spec.template.spec.containers[0].image, "web:2");
   });
 
@@ -522,7 +547,7 @@ describe("App.manifest and App.postRender", () => {
     const ns = h.namespace();
     ns.configMap("c", {});
     ns.configMap("d", {});
-    const objects = withoutNamespace(await h.objects());
+    const objects = withoutNamespace(h.objects());
     assert.deepEqual(seen, ["first", "second"]);
     assert.deepEqual(objects[0].data, { first: "1", second: "1d" });
   });
@@ -541,7 +566,7 @@ describe("App.manifest and App.postRender", () => {
       }
     });
     assert.deepEqual(
-      withoutNamespace(await h.objects()).map((o) => o.data),
+      withoutNamespace(h.objects()).map((o) => o.data),
       [{ changed: "yes" }, { changed: "yes" }],
     );
   });
@@ -564,8 +589,8 @@ describe("App.manifest and App.postRender", () => {
       const thing = e.find({ kind: "Thing", name: "t" });
       e.replace(thing.spec.args, "--old", "--new");
     });
-    await h.objects();
-    const objects = await h.objects();
+    h.objects();
+    const objects = h.objects();
     const d = objects.find((o) => o.kind === "Deployment")!;
     const thing = objects.find((o) => o.kind === "Thing")!;
     assert.equal(d.spec.template.spec.containers.length, 2);
@@ -584,7 +609,7 @@ describe("App.manifest and App.postRender", () => {
     h.postRender((e) => {
       e.find({ kind: "Thing", name: "t" }).spec.n = 2;
     });
-    const [thing] = withoutNamespace(await h.objects());
+    const [thing] = withoutNamespace(h.objects());
     assert.equal(thing.spec.n, 2);
     assert.equal(added.spec.n, 1);
   });
@@ -624,8 +649,8 @@ describe("Source.find", () => {
     return dir;
   };
 
-  // a deployment with its own selector (unlike one `h.deployment` would build) and no volumes,
-  // so wrapping it can be checked against what it actually has rather than Workload's conventions
+  // a deployment with its own selector (unlike one `ns.deployment` would build) and no volumes,
+  // so adopting it can be checked against what it actually has rather than Workload's conventions
   const demo = `apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -659,34 +684,54 @@ data:
     assert.equal(workload.name, "demo");
   });
 
-  test("anything else is found as an ObjectRef", async () => {
+  test("vpa on a found Workload targets it, in the namespace it was rendered for", async () => {
     const h = new App("web", write({ "manifest.yaml": demo }));
     const source = await h.namespace().manifest("manifest.yaml");
-    const config = source.find("ConfigMap", "demo-config");
-    assert.equal(config.kind, "ConfigMap");
-    assert.equal(config.name, "demo-config");
-  });
-
-  test("vpa on a found Workload or ObjectRef targets it, in the namespace it was rendered for", async () => {
-    const h = new App("web", write({ "manifest.yaml": demo }));
-    const source = await h.namespace().manifest("manifest.yaml");
-    source.find("Deployment", "demo").vpa();
-    source.find("ConfigMap", "demo-config").vpa({ advisory: true });
-    const vpas = (await h.objects()).filter(
-      (o) => o.kind === "VerticalPodAutoscaler",
-    );
+    source.find("Deployment", "demo").vpa({ advisory: true });
+    const vpas = h.objects().filter((o) => o.kind === "VerticalPodAutoscaler");
     assert.deepEqual(
       vpas.map((v) => [
         v.metadata.name,
         v.metadata.namespace,
         v.spec.targetRef.kind,
+        v.spec.updatePolicy.updateMode,
       ]),
-      [
-        ["demo", "web", "Deployment"],
-        ["demo-config", "web", "ConfigMap"],
-      ],
+      [["demo", "web", "Deployment", "Off"]],
     );
-    assert.equal(vpas[1].spec.updatePolicy.updateMode, "Off");
+  });
+
+  test("a found Workload backs up its volumes, given a user when its pods don't say", async () => {
+    const db = `apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: db
+          image: db:1
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+`;
+    const h = new App("web", write({ "manifest.yaml": db }));
+    const source = await h.namespace().manifest("manifest.yaml");
+    const workload = source.find("StatefulSet", "db");
+    assert.throws(
+      () => workload.volumeBackup("data"),
+      /doesn't say which user/,
+    );
+    workload.volumeBackup("data", { securityContext: { uid: 999, gid: 999 } });
+    const [backup] = h.objects().filter((o) => o.kind === "ReplicationSource");
+    assert.equal(backup.spec.sourcePVC, "data-db-0");
+    assert.equal(backup.spec.restic.moverSecurityContext.runAsUser, 999);
   });
 
   test("a found Workload's service uses its own selector, not the app.kubernetes.io/name convention", async () => {
@@ -703,7 +748,7 @@ data:
       .find("Deployment", "demo")
       .addContainer("sidecar", { image: "sidecar:1" })
       .addVolume("data", { memory: {} });
-    const [deployment] = withoutNamespace(await h.objects());
+    const [deployment] = withoutNamespace(h.objects());
     assert.deepEqual(
       deployment.spec.template.spec.containers.map((c: any) => c.name),
       ["demo", "sidecar"],
@@ -711,6 +756,28 @@ data:
     assert.deepEqual(
       deployment.spec.template.spec.volumes.map((v: any) => v.name),
       ["data"],
+    );
+  });
+
+  test("a Service is found as a Service, whose monitor is added in the namespace", async () => {
+    const svc = `apiVersion: v1
+kind: Service
+metadata:
+  name: demo
+  labels:
+    app: demo
+spec:
+  ports:
+    - name: metrics
+      port: 9090
+`;
+    const h = new App("web", write({ "manifest.yaml": svc }));
+    const source = await h.namespace().manifest("manifest.yaml");
+    source.find("Service", "demo").serviceMonitor("metrics");
+    const monitors = h.objects().filter((o) => o.kind === "ServiceMonitor");
+    assert.deepEqual(
+      monitors.map((m) => [m.metadata.namespace, m.spec.selector.matchLabels]),
+      [["web", { app: "demo" }]],
     );
   });
 
@@ -734,7 +801,7 @@ describe("App.jsonnet", () => {
     for (const name of (await ns.jsonnet("main.jsonnet")).names) {
       ns.add({ apiVersion: "v1", kind: "ConfigMap", metadata: { name } });
     }
-    assert.deepEqual(await kinds(h), ["ConfigMap/a", "ConfigMap/b"]);
+    assert.deepEqual(kinds(h), ["ConfigMap/a", "ConfigMap/b"]);
   });
 });
 
@@ -756,8 +823,8 @@ describe("App.apps", () => {
 });
 
 describe("namespaces", () => {
-  const namespaces = async (h: App) =>
-    withoutNamespace(await h.objects()).map(
+  const namespaces = (h: App) =>
+    withoutNamespace(h.objects()).map(
       (o) => `${o.kind}/${o.metadata.name}=${o.metadata.namespace ?? ""}`,
     );
 
@@ -765,7 +832,7 @@ describe("namespaces", () => {
     const h = new App("cilium", "/apps/cilium");
     h.namespace();
     h.namespace({ name: "cilium-secrets", privileged: true });
-    const objects = await h.objects();
+    const objects = h.objects();
     assert.deepEqual(
       objects.map((o) => o.metadata.name),
       ["cilium", "cilium-secrets"],
@@ -792,7 +859,7 @@ describe("namespaces", () => {
         metadata: { name: "n", namespace: "kept" },
       });
       ns.add({ apiVersion: "v1", kind: "Unnamed", metadata: { name: "u" } });
-      const found = await namespaces(h);
+      const found = namespaces(h);
       assert.ok(found.length > 5);
       assert.deepEqual(
         found.filter((f) => !f.endsWith("=web")),
@@ -806,19 +873,19 @@ describe("namespaces", () => {
       ns.configMap("c", {});
       ns.deployment("d");
       ns.httpRoute("family", "a.example.test");
-      assert.ok((await namespaces(h)).every((f) => f.endsWith("=elsewhere")));
+      assert.ok(namespaces(h).every((f) => f.endsWith("=elsewhere")));
     });
 
     test("configMap", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: other }).configMap("c", { a: "b" });
-      assert.deepEqual(await namespaces(h), [`ConfigMap/c=${other}`]);
+      assert.deepEqual(namespaces(h), [`ConfigMap/c=${other}`]);
     });
 
     test("nasVolume, whose cluster-scoped volume is given it too, as every object is", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: other }).nasVolume("share");
-      assert.deepEqual(await namespaces(h), [
+      assert.deepEqual(namespaces(h), [
         `PersistentVolume/share=${other}`,
         `PersistentVolumeClaim/share=${other}`,
       ]);
@@ -832,7 +899,7 @@ describe("namespaces", () => {
       d.service({ http: 80 });
       ns.statefulSet("s");
       ns.daemonSet("n");
-      assert.deepEqual(await namespaces(h), [
+      assert.deepEqual(namespaces(h), [
         `Deployment/d=${other}`,
         `Service/d=${other}`,
         `StatefulSet/s=${other}`,
@@ -865,7 +932,7 @@ describe("namespaces", () => {
         { kind: "Service", name: "svc" },
         53,
       );
-      const found = await namespaces(h);
+      const found = namespaces(h);
       assert.equal(found.length, 2 + 3 + 2 + 2);
       assert.ok(
         found.every((f) => f.endsWith(`=${other}`)),
@@ -876,9 +943,7 @@ describe("namespaces", () => {
     test("autoscalers", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: other }).vpa({ kind: "Deployment", name: "d" });
-      assert.deepEqual(await namespaces(h), [
-        `VerticalPodAutoscaler/d=${other}`,
-      ]);
+      assert.deepEqual(namespaces(h), [`VerticalPodAutoscaler/d=${other}`]);
     });
 
     test("garage keys and buckets", async () => {
@@ -886,7 +951,7 @@ describe("namespaces", () => {
       const ns = h.namespace({ name: other });
       const key = ns.garageKey("k");
       ns.garageBucket("b", [key]);
-      assert.deepEqual(await namespaces(h), [
+      assert.deepEqual(namespaces(h), [
         `GarageKey/k=${other}`,
         `GarageReferenceGrant/${other}-web=garage`,
         `GarageBucket/b=${other}`,
@@ -894,15 +959,15 @@ describe("namespaces", () => {
     });
 
     test("a grant for the cluster, widened as kinds are added", async () => {
-      const grant = async (h: App) =>
-        (await h.objects()).filter((o) => o.kind === "GarageReferenceGrant");
+      const grant = (h: App) =>
+        h.objects().filter((o) => o.kind === "GarageReferenceGrant");
 
       const keys = new App("web", "/apps/web");
       const keysNs = keys.namespace({ name: other });
       keysNs.garageKey("k");
       keysNs.garageKey("l");
       assert.deepEqual(
-        (await grant(keys)).map((g) => g.spec.from),
+        grant(keys).map((g) => g.spec.from),
         [[{ kind: "GarageKey", namespace: other }]],
       );
 
@@ -911,7 +976,7 @@ describe("namespaces", () => {
       const key = bothNs.garageKey("k");
       bothNs.garageBucket("b", [key]);
       both.namespace({ name: "elsewhere" }).garageKey("m");
-      const grants = await grant(both);
+      const grants = grant(both);
       assert.deepEqual(
         grants.map((g) => [g.metadata.name, g.metadata.namespace]),
         [
@@ -931,15 +996,13 @@ describe("namespaces", () => {
     test("no grant within the cluster's own namespace", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: "garage" }).garageKey("k");
-      assert.ok(
-        !(await h.objects()).some((o) => o.kind === "GarageReferenceGrant"),
-      );
+      assert.ok(!h.objects().some((o) => o.kind === "GarageReferenceGrant"));
     });
 
     test("secrets pushed through external secrets", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: other }).secrets("one", ["a"]);
-      const objects = await h.objects();
+      const objects = h.objects();
       assert.equal(
         objects.find((o) => o.kind === "SecretStore")!.spec.provider.kubernetes
           .remoteNamespace,
@@ -952,13 +1015,13 @@ describe("namespaces", () => {
       const { url } = h.namespace({ name: other }).assetsServer();
       // the objects that push Secrets live in external-secrets-operator, and push into the namespace
       const pushes = /^(SecretStore|PushSecret)\//;
-      const grants = (await namespaces(h)).filter((f) =>
+      const grants = namespaces(h).filter((f) =>
         f.startsWith("GarageReferenceGrant/"),
       );
       assert.deepEqual(grants, [
         `GarageReferenceGrant/${other}-llama-cpp=garage`,
       ]);
-      const found = (await namespaces(h)).filter(
+      const found = namespaces(h).filter(
         (f) => !pushes.test(f) && !f.startsWith("GarageReferenceGrant/"),
       );
       assert.ok(found.length > 5);
@@ -966,7 +1029,7 @@ describe("namespaces", () => {
         found.every((f) => f.endsWith(`=${other}`)),
         found.join(", "),
       );
-      const store = (await h.objects()).find((o) => o.kind === "SecretStore")!;
+      const store = h.objects().find((o) => o.kind === "SecretStore")!;
       assert.equal(store.spec.provider.kubernetes.remoteNamespace, other);
       assert.equal(url, `http://assets-server.${other}.svc:8080`);
     });
@@ -980,13 +1043,11 @@ describe("namespaces", () => {
         async () => {
           const named = new App("web", "/apps/web");
           await named.namespace({ name: other }).kustomize(sa);
-          assert.deepEqual(await namespaces(named), [
-            `ServiceAccount/a=${other}`,
-          ]);
+          assert.deepEqual(namespaces(named), [`ServiceAccount/a=${other}`]);
 
           const own = new App("web", "/apps/web");
           await own.namespace().kustomize(sa);
-          assert.deepEqual(await namespaces(own), ["ServiceAccount/a=web"]);
+          assert.deepEqual(namespaces(own), ["ServiceAccount/a=web"]);
         },
       );
     });
@@ -1030,7 +1091,7 @@ metadata:
       const h = new App("web", "/apps/web");
       await h.namespace().helm(url);
       assert.deepEqual(
-        withoutNamespace(await h.objects()).map((o) => [
+        withoutNamespace(h.objects()).map((o) => [
           o.metadata.name,
           o.metadata.namespace,
         ]),
@@ -1045,7 +1106,7 @@ metadata:
       const h = new App("web", "/apps/web");
       await h.namespace({ name: "other" }).helm(url);
       assert.deepEqual(
-        withoutNamespace(await h.objects()).map((o) => [
+        withoutNamespace(h.objects()).map((o) => [
           o.metadata.name,
           o.metadata.namespace,
         ]),
@@ -1079,7 +1140,7 @@ describe("the objects an app publishes", () => {
         annotations: {},
       }),
     );
-    const [object] = withoutNamespace(await h.objects());
+    const [object] = withoutNamespace(h.objects());
     assert.deepEqual(object.metadata, { name: "x", namespace: "web" });
   });
 
@@ -1092,7 +1153,7 @@ describe("the objects an app publishes", () => {
         creationTimestamp: "2020-01-01T00:00:00Z",
       }),
     );
-    const [object] = withoutNamespace(await h.objects());
+    const [object] = withoutNamespace(h.objects());
     assert.deepEqual(object.metadata, {
       name: "x",
       namespace: "web",
@@ -1107,7 +1168,7 @@ describe("the objects an app publishes", () => {
     h.postRender((e) => {
       e.find({ kind: "Thing", name: "x" }).metadata.labels = {};
     });
-    const [object] = withoutNamespace(await h.objects());
+    const [object] = withoutNamespace(h.objects());
     assert.equal("labels" in object.metadata, false);
   });
 
@@ -1117,26 +1178,26 @@ describe("the objects an app publishes", () => {
     ns.add({ apiVersion: "v1", kind: "ClusterRole", metadata: { name: "a" } });
     ns.add(thing({ name: "b", namespace: "other" }));
     assert.deepEqual(
-      withoutNamespace(await h.objects()).map((o) => o.metadata.namespace),
+      withoutNamespace(h.objects()).map((o) => o.metadata.namespace),
       ["web", "other"],
     );
   });
 
   test("must each have an apiVersion, a kind and a name, and the error names the app's file", async () => {
-    const without = async (object: Record<string, any>) => {
+    const without = (object: Record<string, any>) => {
       const h = new App("web", "/apps/web");
       h.namespace().add(object);
       return h.objects();
     };
-    await assert.rejects(
+    assert.throws(
       () => without({ kind: "Thing", metadata: { name: "x" } }),
       /\/apps\/web\/app\.ts: object 1 has no 'apiVersion'/,
     );
-    await assert.rejects(
+    assert.throws(
       () => without({ apiVersion: "v1", metadata: { name: "x" } }),
       /object 1 has no 'kind'/,
     );
-    await assert.rejects(
+    assert.throws(
       () => without({ apiVersion: "v1", kind: "Thing", metadata: {} }),
       /Thing \(object 1\) has no 'metadata.name'/,
     );

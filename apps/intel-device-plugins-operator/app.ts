@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://intel.github.io/helm-charts/intel-device-plugins-operator?version=0.37.3",
     {
       values: {
@@ -17,7 +17,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "inteldeviceplugins-controller-manager" });
+  chart.find("Deployment", "inteldeviceplugins-controller-manager").vpa();
 
   // the operator's pods are selected by app name, like every other app's
   h.postRender((e) => {

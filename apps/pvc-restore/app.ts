@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "oci://ghcr.io/benfiola/homelab-images/charts/pvc-restore?version=1.0.13",
     {
       values: {
@@ -27,7 +27,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "pvc-restore" });
+  chart.find("Deployment", "pvc-restore").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

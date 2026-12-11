@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts/csi-driver-nfs?version=4.13.6",
     {
       values: {
@@ -24,7 +24,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "csi-nfs-controller" });
+  chart.find("Deployment", "csi-nfs-controller").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

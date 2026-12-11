@@ -3,12 +3,12 @@ import type { AppFunction } from "../../tools/lib/app.ts";
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.kustomize(
+  const bundle = await ns.kustomize(
     "https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/refs/tags/v4.3.2/deployments/multus-daemonset-thick.yml",
     { labels: { "app.kubernetes.io/name": h.app } },
   );
 
-  ns.vpa({ kind: "DaemonSet", name: "kube-multus-ds" }, { advisory: true });
+  bundle.find("DaemonSet", "kube-multus-ds").vpa({ advisory: true });
 
   h.postRender((e) => {
     const daemonSet = e.find({ kind: "DaemonSet", name: "kube-multus-ds" });

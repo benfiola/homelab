@@ -286,8 +286,8 @@ export const workloadKinds = [
 ] as const;
 export type WorkloadKind = (typeof workloadKinds)[number];
 
-// a StatefulSet, Deployment or DaemonSet, with the restricted security contexts by default. the
-// constructor builds a fresh one; `wrap` adopts an existing object (e.g. from a chart) instead.
+// a StatefulSet, Deployment or DaemonSet, with the restricted security contexts by default. built
+// from `opts`, or adopting `adopt`, an existing object (e.g. found in a chart), as it is
 export class Workload {
   readonly kind: WorkloadKind;
   readonly name: string;
@@ -296,7 +296,7 @@ export class Workload {
   private readonly sink?: (object: Obj) => void;
   private readonly obj: Obj;
 
-  // `sink` receives the Service created by `service()`, and the VerticalPodAutoscaler from `vpa()`
+  // `sink` receives what the workload adds beside itself: from `service()`, `podMonitor()` and `vpa()`
   constructor(
     kind: WorkloadKind,
     name: string,
@@ -313,10 +313,7 @@ export class Workload {
       this.volumeNames = new Set(
         (adopt.spec?.template?.spec?.volumes ?? []).map((v: Obj) => v.name),
       );
-      const spec = (adopt.spec.template.spec ??= {});
-      spec.containers ??= [];
-      spec.initContainers ??= [];
-      spec.volumes ??= [];
+      // left as found: the lists are made when something is added to them (see `podSpec`)
       this.obj = adopt;
       return;
     }
@@ -389,12 +386,6 @@ export class Workload {
     };
   }
 
-  // adopts an existing object (e.g. found in a chart or manifest): its own selector is kept,
-  // whatever it is, and its container/volume lists are mutated in place
-  static wrap(obj: Obj, sink?: (object: Obj) => void): Workload {
-    return new Workload(obj.kind, obj.metadata.name, {}, sink, obj);
-  }
-
   private container(name: string, opts: ContainerOptions) {
     const { container } = securityContext({
       ...this.containerSecurityContext,
@@ -423,13 +414,17 @@ export class Workload {
     };
   }
 
+  private get podSpec(): Obj {
+    return (this.obj.spec.template.spec ??= {});
+  }
+
   addContainer(name: string, opts: ContainerOptions): this {
-    this.obj.spec.template.spec.containers.push(this.container(name, opts));
+    (this.podSpec.containers ??= []).push(this.container(name, opts));
     return this;
   }
 
   addInitContainer(name: string, opts: ContainerOptions): this {
-    this.obj.spec.template.spec.initContainers.push(this.container(name, opts));
+    (this.podSpec.initContainers ??= []).push(this.container(name, opts));
     return this;
   }
 
@@ -442,7 +437,7 @@ export class Workload {
         `addVolume does not support PVC templates (${name}). Declare it in the workload's volumes instead.`,
       );
     }
-    this.obj.spec.template.spec.volumes.push(inlineVolume(name, volume));
+    (this.podSpec.volumes ??= []).push(inlineVolume(name, volume));
     this.volumeNames.add(name);
     return this;
   }
@@ -479,6 +474,42 @@ export class Workload {
   vpa(opts?: VpaOptions): this {
     this.sink?.(vpa(this.target, opts));
     return this;
+  }
+
+  // the PVC behind a volume, read from the object: a claim template's (`<volume>-<name>-0`, so
+  // one replica only), or the claim a pod volume names
+  claimName(volume: string): string {
+    const what = `volume "${volume}" of ${this.kind} ${this.name}`;
+    const template = (this.obj.spec.volumeClaimTemplates ?? []).find(
+      (t: Obj) => t.metadata?.name === volume,
+    );
+    if (template) {
+      const replicas = this.obj.spec.replicas ?? 1;
+      if (replicas !== 1) {
+        throw new Error(
+          `The ${what} is ${replicas} PVCs, one per replica: name the one you mean.`,
+        );
+      }
+      return `${volume}-${this.name}-0`;
+    }
+    const v = (this.obj.spec.template?.spec?.volumes ?? []).find(
+      (v: Obj) => v.name === volume,
+    );
+    if (!v) {
+      throw new Error(`There is no ${what}.`);
+    }
+    if (!v.persistentVolumeClaim) {
+      throw new Error(`The ${what} is not a PVC.`);
+    }
+    return v.persistentVolumeClaim.claimName;
+  }
+
+  // the user and group the pods run as, if the pod spec says both
+  get podUser(): { uid: number; gid: number } | undefined {
+    const sc = this.obj.spec.template?.spec?.securityContext;
+    return sc?.runAsUser !== undefined && sc?.runAsGroup !== undefined
+      ? { uid: sc.runAsUser, gid: sc.runAsGroup }
+      : undefined;
   }
 
   objects(): Obj[] {

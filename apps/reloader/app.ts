@@ -10,7 +10,7 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://stakater.github.io/stakater-charts/reloader?version=2.2.21",
     {
       values: {
@@ -27,7 +27,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "reloader-reloader" });
+  chart.find("Deployment", "reloader-reloader").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

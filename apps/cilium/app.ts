@@ -27,7 +27,7 @@ export const app: AppFunction = async (h) => {
   const security = h.securityContext();
   const flowsPath = "/var/run/cilium/hubble/flows.log";
 
-  await ns.helm("https://helm.cilium.io/cilium?version=1.20.5", {
+  const chart = await ns.helm("https://helm.cilium.io/cilium?version=1.20.5", {
     values: {
       bgpControlPlane: { enabled: true },
       bpf: { masquerade: true },
@@ -432,11 +432,11 @@ export const app: AppFunction = async (h) => {
     ]),
   );
 
-  ns.vpa({ kind: "DaemonSet", name: "cilium" }, advisory);
-  ns.vpa({ kind: "DaemonSet", name: "cilium-envoy" }, advisory);
-  ns.vpa({ kind: "Deployment", name: "cilium-operator" }, advisory);
-  ns.vpa({ kind: "Deployment", name: "hubble-relay" });
-  ns.vpa({ kind: "Deployment", name: "hubble-ui" });
+  chart.find("DaemonSet", "cilium").vpa(advisory);
+  chart.find("DaemonSet", "cilium-envoy").vpa(advisory);
+  chart.find("Deployment", "cilium-operator").vpa(advisory);
+  chart.find("Deployment", "hubble-relay").vpa();
+  chart.find("Deployment", "hubble-ui").vpa();
 
   ns.grpcRoute("infrastructure", "flows.fiola.dev", { timeout: "0s" }).match(
     { kind: "Service", name: "hubble-relay" },

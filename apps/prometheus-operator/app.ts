@@ -56,7 +56,7 @@ export const app: AppFunction = async (h) => {
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(...prometheusRules("alert", mixin.alerts));
 
-  ns.vpa({ kind: "Deployment", name: "prometheus-operator" });
+  bundle.find("Deployment", "prometheus-operator").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

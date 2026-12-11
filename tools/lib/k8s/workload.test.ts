@@ -274,3 +274,108 @@ describe("volumeMounts", () => {
     }
   });
 });
+
+describe("claimName", () => {
+  const claim = { pvc: { size: "1Gi", storageClass: "s" } };
+
+  test("a claim template's PVC is named for the volume and the workload", () => {
+    const workload = new Workload("StatefulSet", "web", {
+      volumes: { config: claim },
+    });
+    assert.equal(workload.claimName("config"), "config-web-0");
+  });
+
+  test("a pod volume's PVC is the claim it names, declared up front or added later", () => {
+    const workload = new Workload("Deployment", "web", {
+      volumes: { data: { pvc: { name: "shared" } } },
+    }).addVolume("more", { pvc: { name: "other" } });
+    assert.equal(workload.claimName("data"), "shared");
+    assert.equal(workload.claimName("more"), "other");
+  });
+
+  test("is read from an adopted object too", () => {
+    const workload = new Workload("StatefulSet", "db", {}, undefined, {
+      kind: "StatefulSet",
+      metadata: { name: "db" },
+      spec: {
+        template: { spec: { volumes: [] } },
+        volumeClaimTemplates: [{ metadata: { name: "data" } }],
+      },
+    });
+    assert.equal(workload.claimName("data"), "data-db-0");
+  });
+
+  test("refuses a claim template of more than one replica", () => {
+    const workload = new Workload("StatefulSet", "db", {}, undefined, {
+      kind: "StatefulSet",
+      metadata: { name: "db" },
+      spec: {
+        replicas: 3,
+        template: { spec: {} },
+        volumeClaimTemplates: [{ metadata: { name: "data" } }],
+      },
+    });
+    assert.throws(() => workload.claimName("data"), /3 PVCs/);
+  });
+
+  test("refuses a volume that is missing or not a PVC", () => {
+    const workload = new Workload("Deployment", "web", {
+      volumes: { scratch: { ephemeral: { size: "1Gi" } } },
+    });
+    assert.throws(() => workload.claimName("missing"), /There is no volume/);
+    assert.throws(() => workload.claimName("scratch"), /not a PVC/);
+  });
+});
+
+describe("podUser", () => {
+  test("is the user and group the pods run as", () => {
+    assert.deepEqual(
+      new Workload("Deployment", "web", {
+        securityContext: { uid: 0, gid: 0, caps: ["CHOWN"] },
+      }).podUser,
+      { uid: 0, gid: 0 },
+    );
+    assert.deepEqual(new Workload("Deployment", "web").podUser, {
+      uid: 65534,
+      gid: 65534,
+    });
+  });
+
+  test("is unknown when the pod spec doesn't say both", () => {
+    const adopted = (securityContext?: Record<string, any>) =>
+      new Workload("Deployment", "web", {}, undefined, {
+        kind: "Deployment",
+        metadata: { name: "web" },
+        spec: { template: { spec: { securityContext } } },
+      }).podUser;
+    assert.equal(adopted(), undefined);
+    assert.equal(adopted({ runAsUser: 1000 }), undefined);
+  });
+});
+
+describe("adopting an object", () => {
+  const found = (): Record<string, any> => ({
+    apiVersion: "apps/v1",
+    kind: "Deployment",
+    metadata: { name: "chart" },
+    spec: { template: { spec: { containers: [{ name: "app" }] } } },
+  });
+  const adopt = (obj: Record<string, any>) =>
+    new Workload("Deployment", "chart", {}, undefined, obj);
+
+  test("leaves it as it was found", () => {
+    const obj = found();
+    adopt(obj).vpa();
+    assert.deepEqual(obj, found());
+  });
+
+  test("makes the lists it adds to", () => {
+    const obj = found();
+    adopt(obj)
+      .addVolume("extra", { memory: {} })
+      .addInitContainer("init", { image: "i" });
+    assert.equal(obj.spec.template.spec.volumes.length, 1);
+    assert.equal(obj.spec.template.spec.initContainers.length, 1);
+    assert.equal(obj.spec.template.spec.containers.length, 1);
+  });
+});

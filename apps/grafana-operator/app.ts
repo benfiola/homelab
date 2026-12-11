@@ -11,7 +11,7 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "oci://ghcr.io/grafana/helm-charts/grafana-operator?version=5.26.0",
     {
       values: {
@@ -35,7 +35,7 @@ export const app: AppFunction = async (h) => {
     );
   });
 
-  ns.vpa({ kind: "Deployment", name: "grafana-operator" });
+  chart.find("Deployment", "grafana-operator").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

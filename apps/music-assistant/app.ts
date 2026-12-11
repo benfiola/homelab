@@ -41,7 +41,8 @@ export const app: AppFunction = (h) => {
 
   ns.httpRoute("family", "listen.fiola.dev").match(service, 8095);
   ns.tcpRoute("family", "stream.listen.fiola.dev", 8097, service, 8097);
-  ns.vpa(workload);
+  workload.vpa();
+  workload.volumeBackup("data");
 };
 
 export const network: NetworkFunction = (n) => {

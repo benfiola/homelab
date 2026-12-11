@@ -46,7 +46,6 @@ import {
   securityContext,
   vpa,
   Workload,
-  workloadKinds,
   type ProbeTarget,
   type ProbesOptions,
   type SecurityContextOptions,
@@ -85,8 +84,14 @@ export interface HelmSourceOptions {
   kubeVersion?: string;
 }
 
+// what an app's `h` offers: the App without the machinery its namespaces and the build use
+export type AppHelpers = Omit<
+  App,
+  "dir" | "track" | "push" | "grantGarage" | "jsonnet" | "objects"
+>;
+
 // the type of an app's exported `app`; it types `h`
-export type AppFunction = (h: App) => void | Promise<void>;
+export type AppFunction = (h: AppHelpers) => void | Promise<void>;
 
 type Resource = Obj | Workload | HttpRoute | GrpcRoute;
 
@@ -293,7 +298,7 @@ export class Namespace {
   }
 
   // adds the objects of a helm chart: `<repository url>/<chart>?version=<version>` (see
-  // parseChartUrl); the handle finds one of its objects. await it: `await ns.helm(chart)`
+  // parseChartUrl); the handle finds its workloads and services. await it: `await ns.helm(chart)`
   async helm(chart: string, opts: HelmSourceOptions = {}): Promise<Source> {
     // objects the chart leaves without a namespace are given the one it was rendered for
     const objects = stampNamespace(
@@ -301,22 +306,23 @@ export class Namespace {
       this.name,
     );
     this.add(...objects);
-    return new Source(objects, (object) => this.app.track(object, this.name));
+    return new Source(objects, this);
   }
 
   // adds the objects of a manifest: a url, or a path relative to the app's directory; the
-  // handle finds one of its objects. await it: `await ns.manifest(source)`
+  // handle finds its workloads and services. await it: `await ns.manifest(source)`
   async manifest(source: string): Promise<Source> {
     const objects = stampNamespace(
       await manifest(source, this.app.dir),
       this.name,
     );
     this.add(...objects);
-    return new Source(objects, (object) => this.app.track(object, this.name));
+    return new Source(objects, this);
   }
 
   // adds the objects of an upstream kustomize overlay (a git url), or of a manifest at a url
-  // that needs changing; the handle finds one of its objects. await it: `await ns.kustomize(source)`
+  // that needs changing; the handle finds its workloads and services. await it:
+  // `await ns.kustomize(source)`
   async kustomize(
     source: string,
     opts: KustomizeSourceOptions = {},
@@ -326,7 +332,7 @@ export class Namespace {
       this.name,
     );
     this.add(...objects);
-    return new Source(objects, (object) => this.app.track(object, this.name));
+    return new Source(objects, this);
   }
 
   private workload(
@@ -334,9 +340,7 @@ export class Namespace {
     name: string,
     opts: WorkloadOptions = {},
   ) {
-    const workload = new Workload(kind, name, opts, (object) =>
-      this.app.track(object, this.name),
-    );
+    const workload = new NamespaceWorkload(this, kind, name, opts);
     this.app.track(workload, this.name);
     return workload;
   }
@@ -396,8 +400,8 @@ export class Namespace {
     return this;
   }
 
-  // scrapes pods that no Workload made (an operator's, say): those labelled `selector`, on the
-  // container port named `port`. pods made through a Workload use `Workload.podMonitor` instead
+  // scrapes pods there is no Workload for (an operator's, say): those labelled `selector`, on the
+  // container port named `port`. a workload made here, or found in a source, has its own `podMonitor`
   podMonitor(
     name: string,
     selector: Record<string, string>,
@@ -407,8 +411,10 @@ export class Namespace {
     return this.add(podMonitor(name, selector, port, opts));
   }
 
-  vpa(target: VpaTarget | { target: VpaTarget }, opts?: VpaOptions): this {
-    return this.add(vpa("target" in target ? target.target : target, opts));
+  // autoscales something there's no handle for (an operator's workload, a custom resource): a
+  // workload made here, or found in a source, has its own `vpa()`
+  vpa(target: VpaTarget, opts?: VpaOptions): this {
+    return this.add(vpa(target, opts));
   }
 
   // a Secret holding keys of the `apps` secret (see `SecretEntry`), and the handle to read its keys
@@ -473,7 +479,8 @@ export class Namespace {
     return this;
   }
 
-  // backs up a PVC to backblaze, with the credentials in volsync's section of the `apps` file
+  // backs up a PVC, by name, to backblaze with the credentials in volsync's section of the `apps`
+  // file. a workload's own `volumeBackup` names its PVCs, and runs as its pods' user
   volumeBackup(pvc: string, opts: VolsyncBackupOptions = {}): this {
     const { secret, source } = volsyncBackup(pvc, this.name, opts);
     this.app.push(
@@ -573,65 +580,57 @@ export class Namespace {
   }
 }
 
-// an object found in a source that `find` doesn't wrap as a Workload: the target of helpers,
-// like `vpa`, that take one
-export class ObjectRef {
-  readonly kind: string;
-  readonly name: string;
-  private readonly sink: (object: Obj) => void;
+// a workload in a namespace, made there or found in one of its sources: what it adds goes to the
+// namespace, and the namespace's helpers that concern one workload are on it
+export class NamespaceWorkload extends Workload {
+  private readonly ns: Namespace;
 
-  constructor(obj: Obj, sink: (object: Obj) => void) {
-    this.kind = obj.kind;
-    this.name = obj.metadata.name;
-    this.sink = sink;
+  constructor(
+    ns: Namespace,
+    kind: WorkloadKind,
+    name: string,
+    opts: WorkloadOptions = {},
+    adopt?: Obj,
+  ) {
+    super(kind, name, opts, (object) => ns.add(object), adopt);
+    this.ns = ns;
   }
 
-  get target(): VpaTarget {
-    return { kind: this.kind, name: this.name };
-  }
-
-  vpa(opts?: VpaOptions): this {
-    this.sink(vpa(this.target, opts));
+  // backs up a volume's PVC (see `claimName`) with volsync. the mover runs as the pods' user unless
+  // `opts.securityContext` says otherwise: it must be able to read every file
+  volumeBackup(volume: string, opts: VolsyncBackupOptions = {}): this {
+    const securityContext = opts.securityContext ?? this.podUser;
+    if (!securityContext) {
+      throw new Error(
+        `${this.kind} ${this.name} doesn't say which user its pods run as: give volumeBackup a securityContext.`,
+      );
+    }
+    this.ns.volumeBackup(this.claimName(volume), { ...opts, securityContext });
     return this;
   }
 }
 
-const wrapFound = (
-  obj: Obj,
-  sink: (object: Obj) => void,
-): Workload | Service | ObjectRef =>
-  (workloadKinds as readonly string[]).includes(obj.kind)
-    ? Workload.wrap(obj, sink)
-    : obj.kind === "Service"
-      ? new Service(obj, sink)
-      : new ObjectRef(obj, sink);
-
-// the objects of a `helm`, `kustomize` or `manifest` call, already added. `find` gives a handle
-// to one of them (a Workload, a Service, or an ObjectRef) so helpers like `vpa` and the monitors
-// can be called on it directly
+// the objects of a `helm`, `kustomize` or `manifest` call, already added. `find` gives a handle to
+// one of its workloads or services, so helpers like `vpa` and the monitors can be called on it
 export class Source {
   private readonly objects: Obj[];
-  private readonly sink: (object: Obj) => void;
+  private readonly ns: Namespace;
 
-  constructor(objects: Obj[], sink: (object: Obj) => void) {
+  constructor(objects: Obj[], ns: Namespace) {
     this.objects = objects;
-    this.sink = sink;
+    this.ns = ns;
   }
 
-  find(kind: WorkloadKind, name: string): Workload;
+  find(kind: WorkloadKind, name: string): NamespaceWorkload;
   find(kind: "Service", name: string): Service;
-  find(kind: string, name: string): ObjectRef;
-  find(kind: string, name: string): Workload | Service | ObjectRef {
-    return wrapFound(editor(this.objects).find({ kind, name }), this.sink);
-  }
-
-  findAll(kind: WorkloadKind, name: string): Workload[];
-  findAll(kind: "Service", name: string): Service[];
-  findAll(kind: string, name: string): ObjectRef[];
-  findAll(kind: string, name: string): (Workload | Service | ObjectRef)[] {
-    return editor(this.objects)
-      .findAll({ kind, name })
-      .map((obj) => wrapFound(obj, this.sink));
+  find(
+    kind: WorkloadKind | "Service",
+    name: string,
+  ): NamespaceWorkload | Service {
+    const obj = editor(this.objects).find({ kind, name });
+    return kind === "Service"
+      ? new Service(obj, (object) => this.ns.add(object))
+      : new NamespaceWorkload(this.ns, kind, name, {}, obj);
   }
 }
 

@@ -92,7 +92,7 @@ const fluxResources: [
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://prometheus-community.github.io/helm-charts/kube-state-metrics?version=9.1.1",
     {
       values: {
@@ -179,7 +179,7 @@ export const app: AppFunction = async (h) => {
     },
   });
 
-  ns.vpa({ kind: "Deployment", name: "kube-state-metrics" });
+  chart.find("Deployment", "kube-state-metrics").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

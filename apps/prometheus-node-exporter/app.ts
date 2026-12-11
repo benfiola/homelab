@@ -7,7 +7,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://prometheus-community.github.io/helm-charts/prometheus-node-exporter?version=6.0.0",
     {
       values: {
@@ -30,5 +30,5 @@ export const app: AppFunction = async (h) => {
     ...dashboardConfigMaps(h.app, mixin.dashboards),
   );
 
-  ns.vpa({ kind: "DaemonSet", name: "prometheus-node-exporter" });
+  chart.find("DaemonSet", "prometheus-node-exporter").vpa();
 };

@@ -10,7 +10,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://backube.github.io/helm-charts/volsync?version=0.17.0",
     {
       values: {
@@ -57,7 +57,7 @@ export const app: AppFunction = async (h) => {
     ]),
   );
 
-  ns.vpa({ kind: "Deployment", name: "volsync" });
+  chart.find("Deployment", "volsync").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

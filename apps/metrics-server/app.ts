@@ -8,7 +8,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm(
+  const chart = await ns.helm(
     "https://kubernetes-sigs.github.io/metrics-server/metrics-server?version=3.14.0",
     {
       values: {
@@ -22,7 +22,7 @@ export const app: AppFunction = async (h) => {
     },
   );
 
-  ns.vpa({ kind: "Deployment", name: "metrics-server" });
+  chart.find("Deployment", "metrics-server").vpa();
 };
 
 export const network: NetworkFunction = (n) => {

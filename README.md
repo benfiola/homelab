@@ -51,20 +51,33 @@ An app is a directory of `apps/` with an `app.ts`: `app` says what to deploy, an
 ```ts
 // apps/descheduler/app.ts
 export const app: AppFunction = async (h) => {
-  await h.helm(
-    "https://kubernetes-sigs.github.io/descheduler/descheduler?version=0.36.0",
+  const ns = h.namespace();
+  const chart = await ns.helm(
+    "https://kubernetes-sigs.github.io/descheduler/descheduler?version=0.37.0",
     { values: { kind: "Deployment" } },
   );
-  h.namespace();
-  h.vpa({ kind: "Deployment", name: "descheduler" });
+  chart.find("Deployment", "descheduler").vpa();
 };
 ```
+
+Everything is created through the namespace (`ns.helm`, `ns.deployment`, `ns.httpRoute`, ...). A workload made there, or found in a chart with `find`, has its own helpers, like `vpa()`, `podMonitor()` and `volumeBackup()`.
 
 Render every app into `out/apps`, the layout Flux reads from the manifests repository, and see what it would change in the cluster:
 
 ```sh
 just build
 flux diff kustomization descheduler --path out/apps/descheduler
+```
+
+### Back up a volume
+
+volsync backs a workload's volume up to cloud storage daily, running as the user its pods run as. Pass a `securityContext` when the files belong to someone else, as with linuxserver images. Back up only what would be painful to recreate: regenerable data (caches, artwork) goes on a volume of its own that isn't backed up.
+
+```ts
+const workload = ns.statefulSet("web", {
+  volumes: { config: { pvc: { size: "256Mi", storageClass: "replicated" } } },
+});
+workload.volumeBackup("config");
 ```
 
 ### Change how Flux deploys an app
@@ -298,7 +311,7 @@ Factory-reset the switch (hold the reset button while powering it on), set your 
 ```sh
 just network apply core.switch.yaml --address 192.168.1.1 --dry-run
 just network apply core.switch.yaml --address 192.168.1.1
-just network dump <switch>
+just network dump <address>
 ```
 
 ### Add a WireGuard client

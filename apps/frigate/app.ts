@@ -119,7 +119,8 @@ export const app: AppFunction = async (h) => {
 
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(...dashboardConfigMaps(h.app, mixin.dashboards));
-  ns.vpa(workload);
+  workload.vpa();
+  workload.volumeBackup("config");
 };
 
 export const network: NetworkFunction = (n) => {
