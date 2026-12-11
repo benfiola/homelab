@@ -172,13 +172,18 @@ export const app: AppFunction = async (h) => {
       volumes: {
         config: { pvc: { size: "1Gi", storageClass: "standard" } },
         data,
+        generated: { pvc: { size: "2Gi", storageClass: "replicated" } },
       },
     })
     .addContainer("sonarr", {
       image: "ghcr.io/linuxserver/sonarr:4.0.20",
       containerPorts: { web: 8989 },
       env: { ...linuxserver, ...arr("SONARR") },
-      volumeMounts: { data: "/data", config: "/config" },
+      volumeMounts: {
+        data: "/data",
+        config: "/config",
+        generated: "/generated",
+      },
       ...h.probes({ http: { path: "/ping", port: 8989 } }),
     });
   addWaitForDataInitContainer(sonarr);
@@ -190,13 +195,18 @@ export const app: AppFunction = async (h) => {
       volumes: {
         config: { pvc: { size: "1Gi", storageClass: "standard" } },
         data,
+        generated: { pvc: { size: "2Gi", storageClass: "replicated" } },
       },
     })
     .addContainer("radarr", {
       image: "ghcr.io/linuxserver/radarr:7.0.3",
       containerPorts: { web: 7878 },
       env: { ...linuxserver, ...arr("RADARR") },
-      volumeMounts: { data: "/data", config: "/config" },
+      volumeMounts: {
+        data: "/data",
+        config: "/config",
+        generated: "/generated",
+      },
       ...h.probes({ http: { path: "/ping", port: 7878 } }),
     });
   addWaitForDataInitContainer(radarr);
