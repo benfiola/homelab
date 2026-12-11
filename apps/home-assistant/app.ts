@@ -63,7 +63,6 @@ export const app: AppFunction = (h) => {
   ns.httpRoute("family", "automation.fiola.dev").match(service, 8123);
   workload.vpa();
   workload.volumeBackup("config");
-  workload.volumeBackup("media");
 };
 
 export const network: NetworkFunction = (n) => {
