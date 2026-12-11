@@ -80,6 +80,24 @@ export const app: AppFunction = async (h) => {
                 },
               },
             },
+            {
+              name: "failed-pods",
+              pluginConfig: [
+                {
+                  name: "DefaultEvictor",
+                  args: { nodeFit: false },
+                },
+                {
+                  name: "RemoveFailedPods",
+                  args: {
+                    excludeOwnerKinds: ["Job"],
+                    minPodLifetimeSeconds: 600,
+                    includingInitContainers: true,
+                  },
+                },
+              ],
+              plugins: { deschedule: { enabled: ["RemoveFailedPods"] } },
+            },
           ],
         },
       },
