@@ -90,7 +90,7 @@ local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (poli
           appTiles('Platform', platformSelector, 'Up when every pod of the component is ready'),
         ],
         [
-          nothing(d.bars('Restarts (24h)', { expr: 'sort_desc(sum by (namespace) (increase(kube_pod_container_status_restarts_total[24h])) > 0)', legend: '{{namespace}}' }, description='Namespaces whose containers restarted in the last day')),
+          nothing(d.bars('Restarts (24h)', { expr: 'sort_desc(round(sum by (namespace) (increase(kube_pod_container_status_restarts_total[24h]))) > 0)', legend: '{{namespace}}' }, description='Namespaces whose containers restarted in the last day')),
           d.bars('Memory', { expr: 'topk(10, sum by (namespace) (container_memory_working_set_bytes{container!=""}))', legend: '{{namespace}}' }, unit='bytes', description='Working set of the ten largest namespaces'),
           d.bars('CPU', { expr: 'topk(10, sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[5m])))', legend: '{{namespace}}' }, unit='none', description='Cores used by the ten busiest namespaces'),
         ],
@@ -170,7 +170,7 @@ local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (poli
 
       d.section('Bucket sync', [
         [
-          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy, result) (bucket_sync_sync_duration_seconds_sum) / sum by (policy, result) (bucket_sync_sync_duration_seconds_count)', legend: '{{policy}} ({{result}})' }, unit='s', description='Average duration of bucket-sync runs since the controller last started, per policy')) { options+: { sizing: 'manual', maxVizHeight: 40 } }, [['green'], ['orange', 600], ['red', 1800]]),
+          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy, result) (bucket_sync_sync_duration_seconds_sum) / sum by (policy, result) (bucket_sync_sync_duration_seconds_count)', legend: '{{policy}} ({{result}})' }, unit='s', description='Average duration of bucket-sync runs since the controller last started, per policy')), [['green'], ['orange', 600], ['red', 1800]]),
           d.table('Out of sync', bucketOutOfSync, [['policy', 'Policy']], description='bucket-sync policies whose latest sync failed, or that have not succeeded in over two hours (syncs run hourly)'),
         ],
       ]),

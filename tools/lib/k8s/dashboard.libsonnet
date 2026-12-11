@@ -140,6 +140,10 @@ local place(rows, top, base) =
       orientation: 'horizontal',
       displayMode: 'gradient',
       showUnfilled: true,
+      namePlacement: 'left',
+      sizing: 'manual',
+      minVizHeight: 16,
+      maxVizHeight: 20,
     },
   },
 
