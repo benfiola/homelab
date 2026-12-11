@@ -102,8 +102,6 @@ export const app: AppFunction = async (h) => {
 export const network: NetworkFunction = (n) => {
   const forgejo = n.subject("forgejo", pod("forgejo", "forgejo"));
 
-  // the database pods are cloudnative-pg's: it allows them the api, and its operator and the probes
   forgejo.to(n.ref("postgresql"), tcp(5432));
-  // the probes, and port-forwarding
   n.host.to(forgejo, tcp(3000));
 };

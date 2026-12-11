@@ -31,18 +31,14 @@ export const network: NetworkFunction = (n) => {
     "cloudnative-pg",
     pod("cloudnative-pg", "cloudnative-pg"),
   );
-  // the pods of every database cluster, in any namespace: cloudnative-pg labels them all alike
   const postgresql = n.subject("postgresql", pod("postgresql", "*"));
 
   cloudnativePg.to(n.kubeApiServer, tcp(6443));
-  // the operator asks each instance manager for its status (8000), and connects to postgres itself (5432)
   cloudnativePg.to(postgresql, tcp(5432, 8000));
-  // webhooks, and the probes
   n.controlPlane.to(cloudnativePg, tcp(9443));
   n.host.to(cloudnativePg, tcp(9443));
   n.ref("prometheus").to(cloudnativePg, tcp(8080));
 
-  // an instance manager reads and writes its cluster through the api, and the node probes it
   postgresql.to(n.kubeApiServer, tcp(6443));
   n.host.to(postgresql, tcp(8000));
 };
