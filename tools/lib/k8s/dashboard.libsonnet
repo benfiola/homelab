@@ -130,6 +130,8 @@ local place(rows, top, base) =
       defaults: {
         unit: unit,
         noValue: '0',
+        // a lone bar has its name hidden unless it is spelled out
+        displayName: '${__series.name}',
         min: 0,
         thresholds: { mode: 'absolute', steps: stepsOf(green) },
       },
