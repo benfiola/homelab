@@ -38,7 +38,7 @@ export const app: AppFunction = async (h) => {
         caps: ["CHOWN", "FOWNER", "SETGID", "SETUID", "PERFMON"],
       },
       volumes: {
-        config: { pvc: { storageClass: "replicated", size: "1Gi" } },
+        config: { pvc: { storageClass: "replicated", size: "256Mi" } },
         configmap: { configMap: config.metadata.name },
         data: { pvc: { name: "nvr" } },
         shm: { memory: { sizeLimit: "768Mi" } },

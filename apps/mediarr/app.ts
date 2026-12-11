@@ -173,7 +173,7 @@ export const app: AppFunction = async (h) => {
     .statefulSet("sonarr", {
       securityContext: rootWithCaps,
       volumes: {
-        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        config: { pvc: { size: "512Mi", storageClass: "replicated" } },
         data,
         generated: { pvc: { size: "256Mi", storageClass: "replicated" } },
       },
@@ -198,7 +198,7 @@ export const app: AppFunction = async (h) => {
     .statefulSet("radarr", {
       securityContext: rootWithCaps,
       volumes: {
-        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        config: { pvc: { size: "256Mi", storageClass: "replicated" } },
         data,
         generated: { pvc: { size: "512Mi", storageClass: "replicated" } },
       },
@@ -222,7 +222,7 @@ export const app: AppFunction = async (h) => {
   const prowlarr = ns
     .statefulSet("prowlarr", {
       securityContext: rootWithCaps,
-      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
+      volumes: { config: { pvc: { size: "256Mi", storageClass: "replicated" } } },
     })
     .addContainer("prowlarr", {
       image: "ghcr.io/linuxserver/prowlarr:3.1.0",
@@ -238,7 +238,7 @@ export const app: AppFunction = async (h) => {
   const profilarr = ns
     .statefulSet("profilarr", {
       securityContext: { uid: 1000, gid: 1000 },
-      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
+      volumes: { config: { pvc: { size: "512Mi", storageClass: "replicated" } } },
     })
     .addContainer("profilarr", {
       image: "ghcr.io/dictionarry-hub/profilarr:2.3.1",
@@ -252,7 +252,7 @@ export const app: AppFunction = async (h) => {
   const maintainerr = ns
     .statefulSet("maintainerr", {
       securityContext: { uid: 1000, gid: 1000 },
-      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
+      volumes: { config: { pvc: { size: "256Mi", storageClass: "replicated" } } },
     })
     .addContainer("maintainerr", {
       image: "ghcr.io/maintainerr/maintainerr:3.33.0",
@@ -269,7 +269,7 @@ export const app: AppFunction = async (h) => {
 
   const seerr = ns
     .statefulSet("seerr", {
-      volumes: { config: { pvc: { size: "1Gi", storageClass: "standard" } } },
+      volumes: { config: { pvc: { size: "256Mi", storageClass: "replicated" } } },
     })
     .addContainer("seerr", {
       image: "ghcr.io/seerr-team/seerr:v3.5.2",
@@ -286,7 +286,7 @@ export const app: AppFunction = async (h) => {
     .statefulSet("jellyfin", {
       securityContext: rootWithCaps,
       volumes: {
-        config: { pvc: { size: "20Gi", storageClass: "standard" } },
+        config: { pvc: { size: "512Mi", storageClass: "replicated" } },
         data,
         cache: { ephemeral: { size: "50Gi" } },
         generated: { pvc: { size: "20Gi", storageClass: "replicated" } },
@@ -325,7 +325,7 @@ export const app: AppFunction = async (h) => {
     .statefulSet("sabnzbd", {
       securityContext: rootWithCaps,
       volumes: {
-        config: { pvc: { size: "1Gi", storageClass: "standard" } },
+        config: { pvc: { size: "256Mi", storageClass: "replicated" } },
         data,
       },
       dnsConfig: { ndots: 1 },

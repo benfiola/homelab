@@ -124,7 +124,7 @@ export const app: AppFunction = async (h) => {
             metadata: { name: "data" },
             spec: {
               resources: { requests: { storage: "60Gi" } },
-              storageClassName: "standard",
+              storageClassName: "replicated",
             },
           },
         },

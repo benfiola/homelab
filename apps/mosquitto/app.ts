@@ -27,7 +27,7 @@ export const app: AppFunction = (h) => {
         auth: { ephemeral: { size: "1Gi" } },
         config: { configMap: config.metadata.name },
         scripts: { configMap: scripts.metadata.name },
-        data: { pvc: { size: "10Gi", storageClass: "replicated" } },
+        data: { pvc: { size: "256Mi", storageClass: "replicated" } },
       },
     })
     .addInitContainer("setup-auth", {

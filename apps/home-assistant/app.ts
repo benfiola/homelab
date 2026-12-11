@@ -28,8 +28,8 @@ export const app: AppFunction = (h) => {
       securityContext: { gid: 0, uid: 0 },
       volumes: {
         "config-map": { configMap: config.metadata.name },
-        config: { pvc: { size: "10Gi", storageClass: "replicated" } },
-        media: { pvc: { size: "10Gi", storageClass: "standard" } },
+        config: { pvc: { size: "256Mi", storageClass: "replicated" } },
+        media: { pvc: { size: "256Mi", storageClass: "replicated" } },
       },
       podAnnotations: {
         "k8s.v1.cni.cncf.io/networks": "multus-network/mdns@mdns0",

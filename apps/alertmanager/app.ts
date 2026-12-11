@@ -161,8 +161,8 @@ export const app: AppFunction = async (h) => {
         volumeClaimTemplate: {
           metadata: { name: "data" },
           spec: {
-            resources: { requests: { storage: "10Gi" } },
-            storageClassName: "standard",
+            resources: { requests: { storage: "256Mi" } },
+            storageClassName: "replicated",
           },
         },
       },

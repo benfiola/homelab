@@ -133,7 +133,7 @@ volsync backs volumes up to cloud storage. To restore, annotate the `PersistentV
 ```yaml
 metadata:
   annotations:
-    pvc-restore.homelab-images.benfiola.com/backup: ""
+    pvc-restore.homelab-images.benfiola.com/restore: ""
 ```
 
 ### Update a dependency

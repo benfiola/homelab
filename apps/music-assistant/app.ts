@@ -14,7 +14,7 @@ export const app: AppFunction = (h) => {
   const workload = ns
     .statefulSet("music-assistant", {
       volumes: {
-        data: { pvc: { size: "10Gi", storageClass: "standard" } },
+        data: { pvc: { size: "256Mi", storageClass: "replicated" } },
         generated: { pvc: { size: "1Gi", storageClass: "replicated" } },
       },
       podAnnotations: {
