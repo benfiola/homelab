@@ -35,3 +35,11 @@ enabled: false
 apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 $patch: delete
+---
+# let the etcd-backup job take etcd snapshots through the Talos API, and nothing else
+apiVersion: v1alpha1
+kind: KubeTalosAPIAccessConfig
+allowedRoles:
+  - os:etcd:backup
+allowedKubernetesNamespaces:
+  - etcd-backup

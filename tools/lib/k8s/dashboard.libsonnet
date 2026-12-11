@@ -143,6 +143,31 @@ local place(rows, top, base) =
     },
   },
 
+  // a table lists the series of an instant query, one row each. columns are [label, title]: the labels to show
+  // and what to call them. the value is hidden unless listed as 'Value': otherwise use it to filter the query
+  table(title, expr, columns, description='', noValue='None'):: {
+    h:: 8,
+    type: 'table',
+    title: title,
+    description: description,
+    datasource: datasource,
+    targets: [{ datasource: datasource, expr: expr, format: 'table', instant: true, refId: 'A' }],
+    fieldConfig: { defaults: { noValue: noValue }, overrides: [] },
+    options: { cellHeight: 'sm', showHeader: true },
+    transformations: [{
+      id: 'organize',
+      options: {
+        excludeByName: { Time: true } + {
+          [l]: true
+          for l in ['Value', '__name__', 'cluster', 'endpoint', 'instance', 'job', 'method', 'namespace', 'pod', 'role', 'service']
+          if !std.member([c[0] for c in columns], l)
+        },
+        indexByName: { [columns[i][0]]: i for i in std.range(0, std.length(columns) - 1) },
+        renameByName: { [c[0]]: c[1] for c in columns },
+      },
+    }],
+  },
+
   // a section is a collapsible row of the dashboard, holding rows of panels
   section(title, rows):: { title: title, rows: rows },
 

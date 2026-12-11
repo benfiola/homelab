@@ -279,15 +279,31 @@ export interface WorkloadOptions {
   replicas?: number;
 }
 
+// what a CronJob adds to a workload's options
+export interface CronJobOptions {
+  // a cron expression, in UTC
+  schedule: string;
+  // seconds a run may take, retries included, before it is stopped and failed
+  deadline?: number;
+  // how many times a failed run is retried
+  retries?: number;
+}
+
+// the kinds that keep pods running (what a VPA, a Service or a monitor can point at)
 export const workloadKinds = [
   "Deployment",
   "StatefulSet",
   "DaemonSet",
 ] as const;
-export type WorkloadKind = (typeof workloadKinds)[number];
+export type WorkloadKind = (typeof workloadKinds)[number] | "CronJob";
 
-// a StatefulSet, Deployment or DaemonSet, with the restricted security contexts by default. built
-// from `opts`, or adopting `adopt`, an existing object (e.g. found in a chart), as it is
+// the pod template of a workload: a CronJob's is in its job template
+const templateOf = (obj: Obj): Obj | undefined =>
+  obj.spec?.jobTemplate?.spec?.template ?? obj.spec?.template;
+
+// a StatefulSet, Deployment, DaemonSet or CronJob, with the restricted security contexts by
+// default. built from `opts`, or adopting `adopt`, an existing object (e.g. found in a chart), as
+// it is
 export class Workload {
   readonly kind: WorkloadKind;
   readonly name: string;
@@ -300,7 +316,7 @@ export class Workload {
   constructor(
     kind: WorkloadKind,
     name: string,
-    opts: WorkloadOptions = {},
+    opts: WorkloadOptions & Partial<CronJobOptions> = {},
     sink?: (object: Obj) => void,
     adopt?: Obj,
   ) {
@@ -311,7 +327,7 @@ export class Workload {
     if (adopt) {
       this.containerSecurityContext = undefined;
       this.volumeNames = new Set(
-        (adopt.spec?.template?.spec?.volumes ?? []).map((v: Obj) => v.name),
+        (templateOf(adopt)?.spec?.volumes ?? []).map((v: Obj) => v.name),
       );
       // left as found: the lists are made when something is added to them (see `podSpec`)
       this.obj = adopt;
@@ -325,6 +341,9 @@ export class Workload {
       throw new Error(
         `${kind} does not support PVC templates (${claims.map(([n]) => n).join(", ")}). Use a StatefulSet for per-replica storage, or reference an existing PVC with { pvc: { name } }.`,
       );
+    }
+    if (kind === "CronJob" && !opts.schedule) {
+      throw new Error(`CronJob ${name} needs a schedule.`);
     }
     this.containerSecurityContext = opts.securityContext;
     this.volumeNames = new Set(Object.keys(opts.volumes ?? {}));
@@ -362,6 +381,35 @@ export class Workload {
       initContainers: [],
       containers: [],
     };
+
+    if (kind === "CronJob") {
+      // runs that overlap are skipped, not queued: what a job that backs something up wants
+      this.obj = {
+        apiVersion: "batch/v1",
+        kind,
+        metadata: { name },
+        spec: {
+          schedule: opts.schedule,
+          concurrencyPolicy: "Forbid",
+          successfulJobsHistoryLimit: 1,
+          failedJobsHistoryLimit: 3,
+          jobTemplate: {
+            spec: {
+              backoffLimit: opts.retries,
+              activeDeadlineSeconds: opts.deadline,
+              template: {
+                metadata: {
+                  labels: selector,
+                  annotations: opts.podAnnotations,
+                },
+                spec: { ...podSpec, restartPolicy: "Never" },
+              },
+            },
+          },
+        },
+      };
+      return;
+    }
 
     // deployments don't annotate their pods; stateful sets and daemon sets do
     const template =
@@ -415,7 +463,16 @@ export class Workload {
   }
 
   private get podSpec(): Obj {
-    return (this.obj.spec.template.spec ??= {});
+    return (templateOf(this.obj)!.spec ??= {});
+  }
+
+  // a CronJob has no pods to keep running, so nothing to point a service, monitor or VPA at
+  private longRunning(what: string): void {
+    if (this.kind === "CronJob") {
+      throw new Error(
+        `CronJob ${this.name} has no pods to run ${what} against: its jobs come and go.`,
+      );
+    }
   }
 
   addContainer(name: string, opts: ContainerOptions): this {
@@ -443,6 +500,7 @@ export class Workload {
   }
 
   service(ports: ServicePorts): Service {
+    this.longRunning("a service");
     const service = {
       apiVersion: "v1",
       kind: "Service",
@@ -460,6 +518,7 @@ export class Workload {
 
   // scrapes the pods' container port named `port`
   podMonitor(port: string, opts?: MonitorOptions): this {
+    this.longRunning("a monitor");
     this.sink?.(
       podMonitor(this.name, this.obj.spec.selector.matchLabels, port, opts),
     );
@@ -472,6 +531,7 @@ export class Workload {
   }
 
   vpa(opts?: VpaOptions): this {
+    this.longRunning("an autoscaler");
     this.sink?.(vpa(this.target, opts));
     return this;
   }
@@ -492,7 +552,7 @@ export class Workload {
       }
       return `${volume}-${this.name}-0`;
     }
-    const v = (this.obj.spec.template?.spec?.volumes ?? []).find(
+    const v = (templateOf(this.obj)?.spec?.volumes ?? []).find(
       (v: Obj) => v.name === volume,
     );
     if (!v) {
@@ -506,7 +566,7 @@ export class Workload {
 
   // the user and group the pods run as, if the pod spec says both
   get podUser(): { uid: number; gid: number } | undefined {
-    const sc = this.obj.spec.template?.spec?.securityContext;
+    const sc = templateOf(this.obj)?.spec?.securityContext;
     return sc?.runAsUser !== undefined && sc?.runAsGroup !== undefined
       ? { uid: sc.runAsUser, gid: sc.runAsGroup }
       : undefined;

@@ -404,6 +404,43 @@ describe("App", () => {
       ],
     );
   });
+
+  test("pvc adds a claim, and gives back what a volume mounts it by", () => {
+    const h = new App("web", "/apps/web");
+    const claim = h
+      .namespace()
+      .pvc("data", { size: "1Gi", storageClass: "replicated" });
+    assert.deepEqual(claim, { name: "data" });
+    const [pvc] = withoutNamespace(h.objects()).filter(
+      (o) => o.kind === "PersistentVolumeClaim",
+    );
+    assert.deepEqual(pvc.spec, {
+      accessModes: ["ReadWriteOnce"],
+      storageClassName: "replicated",
+      resources: { requests: { storage: "1Gi" } },
+    });
+  });
+
+  test("a cron job backs up its volume's PVC, as its pods' user", () => {
+    const h = new App("web", "/apps/web");
+    const ns = h.namespace();
+    ns.cronJob("nightly", {
+      schedule: "0 3 * * *",
+      volumes: {
+        data: { pvc: ns.pvc("data", { size: "1Gi", storageClass: "s" }) },
+      },
+    }).volumeBackup("data");
+    assert.deepEqual(kinds(h), [
+      "PersistentVolumeClaim/data",
+      "CronJob/nightly",
+      "SecretStore/web",
+      "PushSecret/web-volsync-mover-data",
+      "ReplicationSource/data",
+    ]);
+    const source = h.objects().find((o) => o.kind === "ReplicationSource")!;
+    assert.equal(source.spec.sourcePVC, "data");
+    assert.equal(source.spec.restic.moverSecurityContext.runAsUser, 65534);
+  });
 });
 
 describe("App.namespace", () => {

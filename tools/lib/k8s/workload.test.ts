@@ -379,3 +379,89 @@ describe("adopting an object", () => {
     assert.equal(obj.spec.template.spec.containers.length, 1);
   });
 });
+
+describe("CronJob", () => {
+  const job = (opts: Record<string, any> = {}) =>
+    new Workload("CronJob", "nightly", { schedule: "0 3 * * *", ...opts });
+  const spec = (workload: Workload) => workload.objects()[0].spec;
+  const podSpec = (workload: Workload) =>
+    spec(workload).jobTemplate.spec.template.spec;
+
+  test("runs on a schedule, and skips a run while the last is going", () => {
+    const [obj] = job().objects();
+    assert.equal(obj.apiVersion, "batch/v1");
+    assert.equal(obj.kind, "CronJob");
+    assert.equal(obj.spec.schedule, "0 3 * * *");
+    assert.equal(obj.spec.concurrencyPolicy, "Forbid");
+  });
+
+  test("needs a schedule", () => {
+    assert.throws(
+      () => new Workload("CronJob", "nightly"),
+      /CronJob nightly needs a schedule/,
+    );
+  });
+
+  test("takes a deadline and retries, and sets neither otherwise", () => {
+    const limits = spec(job({ deadline: 900, retries: 2 })).jobTemplate.spec;
+    assert.equal(limits.activeDeadlineSeconds, 900);
+    assert.equal(limits.backoffLimit, 2);
+    const none = spec(job()).jobTemplate.spec;
+    assert.equal("activeDeadlineSeconds" in none, false);
+    assert.equal("backoffLimit" in none, false);
+  });
+
+  test("its pods are labelled for the job, and are not restarted", () => {
+    const template = spec(job()).jobTemplate.spec.template;
+    assert.deepEqual(template.metadata.labels, {
+      "app.kubernetes.io/name": "nightly",
+    });
+    assert.equal(template.spec.restartPolicy, "Never");
+  });
+
+  test("its containers and volumes are in the job template", () => {
+    const workload = job({ volumes: { data: { pvc: { name: "claim" } } } })
+      .addVolume("scratch", { memory: {} })
+      .addContainer("run", { image: "i", volumeMounts: { data: "/data" } });
+    const pod = podSpec(workload);
+    assert.deepEqual(
+      pod.volumes.map((v: any) => v.name),
+      ["data", "scratch"],
+    );
+    assert.equal(pod.containers[0].volumeMounts[0].mountPath, "/data");
+    assert.equal(pod.containers[0].securityContext.runAsNonRoot, true);
+  });
+
+  test("its PVC and pod user are read from the job template", () => {
+    const workload = job({
+      securityContext: { uid: 1000, gid: 0 },
+      volumes: { data: { pvc: { name: "claim" } } },
+    });
+    assert.equal(workload.claimName("data"), "claim");
+    assert.deepEqual(workload.podUser, { uid: 1000, gid: 0 });
+  });
+
+  test("has no pods to point a service, a monitor or an autoscaler at", () => {
+    const workload = job();
+    assert.throws(() => workload.service({ http: 80 }), /has no pods/);
+    assert.throws(() => workload.podMonitor("http"), /has no pods/);
+    assert.throws(() => workload.vpa(), /has no pods/);
+  });
+
+  test("one found in a chart gets what is added to it in its job template", () => {
+    const obj: Record<string, any> = {
+      apiVersion: "batch/v1",
+      kind: "CronJob",
+      metadata: { name: "chart" },
+      spec: {
+        jobTemplate: { spec: { template: { spec: { containers: [] } } } },
+      },
+    };
+    new Workload("CronJob", "chart", {}, undefined, obj)
+      .addVolume("extra", { memory: {} })
+      .addInitContainer("init", { image: "i" });
+    const pod = obj.spec.jobTemplate.spec.template.spec;
+    assert.equal(pod.volumes.length, 1);
+    assert.equal(pod.initContainers.length, 1);
+  });
+});

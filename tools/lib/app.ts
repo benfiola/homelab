@@ -46,6 +46,7 @@ import {
   securityContext,
   vpa,
   Workload,
+  type CronJobOptions,
   type ProbeTarget,
   type ProbesOptions,
   type SecurityContextOptions,
@@ -338,7 +339,7 @@ export class Namespace {
   private workload(
     kind: WorkloadKind,
     name: string,
-    opts: WorkloadOptions = {},
+    opts: WorkloadOptions & Partial<CronJobOptions> = {},
   ) {
     const workload = new NamespaceWorkload(this, kind, name, opts);
     this.app.track(workload, this.name);
@@ -355,6 +356,29 @@ export class Namespace {
 
   daemonSet(name: string, opts?: WorkloadOptions) {
     return this.workload("DaemonSet", name, opts);
+  }
+
+  cronJob(name: string, opts: WorkloadOptions & CronJobOptions) {
+    return this.workload("CronJob", name, opts);
+  }
+
+  // a PVC of its own, for a workload that can't make one (only a StatefulSet does). mount it with
+  // `{ pvc: <what this returns> }`
+  pvc(
+    name: string,
+    opts: { size: string; storageClass: string },
+  ): { name: string } {
+    this.add({
+      apiVersion: "v1",
+      kind: "PersistentVolumeClaim",
+      metadata: { name },
+      spec: {
+        accessModes: ["ReadWriteOnce"],
+        storageClassName: opts.storageClass,
+        resources: { requests: { storage: opts.size } },
+      },
+    });
+    return { name };
   }
 
   // an https route (with its listener); add where it sends traffic with `.match()`
@@ -589,7 +613,7 @@ export class NamespaceWorkload extends Workload {
     ns: Namespace,
     kind: WorkloadKind,
     name: string,
-    opts: WorkloadOptions = {},
+    opts: WorkloadOptions & Partial<CronJobOptions> = {},
     adopt?: Obj,
   ) {
     super(kind, name, opts, (object) => ns.add(object), adopt);

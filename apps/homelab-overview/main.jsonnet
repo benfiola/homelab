@@ -77,7 +77,8 @@ local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertna
           ),
           problem('Certificates expiring (14d)', 'count((certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400) or vector(0)', steps=d.ok, description='cert-manager should have renewed these by now'),
           problem('Flux not ready', 'count(gotk_resource_info{ready=~"False|Unknown",suspended!="true"}) or vector(0)', description='Flux resources that are not reconciled and not suspended'),
-          problem('Failed backup jobs', 'count(kube_job_status_failed{namespace=~"bucket-sync|pvc-restore|volsync"} > 0) or vector(0)', description='Failed jobs in the backup and restore apps'),
+          problem('Backups out of sync', 'count(volsync_volume_out_of_sync{role="source"} == 1) or vector(0)', description='Volumes whose last VolSync backup is older than their schedule allows. See "Out of sync" below'),
+          problem('Bucket syncs failing', 'count(bucket_sync_policy_consecutive_failures > 0) or vector(0)', description='bucket-sync policies whose latest sync failed. See "Failing syncs" below'),
         ],
       ]),
 
@@ -161,8 +162,14 @@ local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertna
       d.section('Backups', [
         [
           withSteps(nothing(d.bars('Sync duration', { expr: 'max by (obj_namespace, obj_name) (volsync_sync_duration_seconds{role="source",quantile="0.9"})', legend: '{{obj_namespace}}/{{obj_name}}' }, unit='s', description='p90 duration of recent VolSync backup runs, per volume')), [['green'], ['orange', 600], ['red', 1800]]),
-          nothing(d.bars('Volumes out of sync', { expr: 'sum by (obj_namespace, obj_name) (volsync_volume_out_of_sync{role="source"}) > 0', legend: '{{obj_namespace}}/{{obj_name}}' }, description='Volumes whose last backup is older than their schedule allows')),
-          d.series('Failed jobs', { expr: 'sum by (namespace) (kube_job_status_failed{namespace=~"bucket-sync|pvc-restore|volsync"})', legend: '{{namespace}}' }, min=0),
+          d.table('Out of sync', 'volsync_volume_out_of_sync{role="source"} == 1', [['obj_namespace', 'Namespace'], ['obj_name', 'Volume']], description='Volumes whose last backup is older than their schedule allows'),
+        ],
+      ]),
+
+      d.section('Bucket sync', [
+        [
+          d.series('Sync duration', { expr: 'sum by (result) (increase(bucket_sync_sync_duration_seconds_sum[2h])) / sum by (result) (increase(bucket_sync_sync_duration_seconds_count[2h]))', legend: '{{result}}' }, unit='s', min=0, description='Average duration of bucket-sync runs over the preceding two hours'),
+          d.table('Failing syncs', 'bucket_sync_policy_consecutive_failures > 0', [['policy', 'Policy'], ['Value', 'Consecutive failures']], description='bucket-sync policies whose latest sync failed'),
         ],
       ]),
     ], tags=['homelab']),

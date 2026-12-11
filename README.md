@@ -205,6 +205,24 @@ This removes all data and configuration. Add `--graceful=false` when resetting e
 just talos ctl -n node-1,node-2 reset --reboot --system-labels-to-wipe=EPHEMERAL,STATE
 ```
 
+### Recover etcd from a snapshot
+
+The `etcd-backup` app snapshots etcd every night, and volsync stores it in Backblaze under `/etcd-backup/snapshots`. With etcd down there is no API to create a PVC, so volsync and pvc-restore can't be used: fetch the snapshot with restic instead. The Backblaze key and restic password are volsync's secrets in Bitwarden (`backblaze-application-key-id`, `backblaze-application-key`, `restic-password`). restic isn't in the dev shell (`nix-shell -p restic`).
+
+```sh
+export B2_ACCOUNT_ID=… B2_ACCOUNT_KEY=… RESTIC_PASSWORD=…
+restic -r b2:homelab-volsync-697438:/etcd-backup/snapshots restore latest --target ./etcd
+```
+
+If samoyed is up but etcd isn't, wipe its ephemeral partition. If the node is gone, rebuild it as in [Build a new cluster](#build-a-new-cluster), with the same secrets bundle, but stop before `bootstrap`. Then bootstrap from the snapshot:
+
+```sh
+just talos ctl -n samoyed reset --graceful=false --reboot --system-labels-to-wipe=EPHEMERAL
+just talos ctl -n samoyed bootstrap --recover-from=./etcd/etcd.snapshot
+```
+
+The cluster returns to the state at the snapshot, up to a day old. LINSTOR keeps its database in etcd, so volumes created since then exist on disk but LINSTOR doesn't know them. A snapshot holds every Secret in the cluster: delete `./etcd` afterwards.
+
 ### Change cluster or node configuration
 
 Edit `talos/`, check what a node would get, and apply it to the nodes you name (or all enabled ones). This does not upgrade Talos or Kubernetes.
