@@ -287,7 +287,10 @@ export const app: AppFunction = async (h) => {
       volumeMounts: {
         config: "/config",
         data: "/data",
-        cache: "/config/cache",
+        cache: {
+          "/config/cache": "./cache",
+          "/config/data/transcodes": "./transcodes",
+        },
         generated: {
           "/config/data/metadata": "./metadata",
           "/config/data/data/trickplay": "./trickplay",
