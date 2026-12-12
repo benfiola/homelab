@@ -11,7 +11,7 @@ const databaseSecret = `${database}-app`;
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  const image = "ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie";
+  const image = "ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie";
   ns.add({
     apiVersion: "postgresql.cnpg.io/v1",
     kind: "Cluster",
