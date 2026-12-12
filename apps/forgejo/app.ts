@@ -5,6 +5,7 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
+const host = "git.fiola.dev";
 const database = "forgejo-db";
 const databaseSecret = `${database}-app`;
 
@@ -85,8 +86,8 @@ export const app: AppFunction = async (h) => {
             database: { DB_TYPE: "postgres", SSL_MODE: "require" },
             queue: { TYPE: "level" },
             server: {
-              DOMAIN: "localhost",
-              ROOT_URL: "http://localhost:3000/",
+              DOMAIN: host,
+              ROOT_URL: `https://${host}/`,
             },
             service: { DISABLE_REGISTRATION: true },
             session: { PROVIDER: "db" },
@@ -97,6 +98,13 @@ export const app: AppFunction = async (h) => {
   );
 
   chart.find("Deployment", "forgejo").vpa();
+
+  ns.httpRoute("personal", host).match(
+    chart.find("Service", "forgejo-http"),
+    3000,
+    { timeout: "0s" },
+  );
+  ns.tcpRoute("personal", host, 22, chart.find("Service", "forgejo-ssh"), 22);
 };
 
 export const network: NetworkFunction = (n) => {
@@ -104,4 +112,5 @@ export const network: NetworkFunction = (n) => {
 
   forgejo.to(n.ref("postgresql"), tcp(5432));
   n.host.to(forgejo, tcp(3000));
+  n.ref("gateway-personal").to(forgejo, tcp(3000, 2222));
 };

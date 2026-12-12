@@ -86,7 +86,7 @@ export const network: NetworkFunction = (n) => {
   );
   personal.from(
     cidrs("192.168.16.0/24", "192.168.17.0/24", "192.168.34.0/24"),
-    tcp(10443),
+    tcp(10022, 10443),
   );
   friends.from(
     cidrs(
