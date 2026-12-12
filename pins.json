@@ -34,7 +34,7 @@
     }
   },
   "talosctl": {
-    "version": "1.14.7",
+    "version": "1.14.8",
     "url": "https://github.com/siderolabs/talos/releases/download/v${version}/talosctl-linux-${arch}",
     "checksum": "https://github.com/siderolabs/talos/releases/download/v${version}/sha256sum.txt",
     "unpack": "none",
