@@ -3,7 +3,7 @@
 const list = [
   { key: "alpine", image: "alpine:3.25.0" },
   { key: "toolbox", image: "ghcr.io/benfiola/homelab-images/toolbox:1.2.5" },
-  { key: "rclone", image: "rclone/rclone:1.76.0" },
+  { key: "rclone", image: "rclone/rclone:1.76.1" },
 ] as const;
 
 // an image as the repository and tag values that charts take. it is written whole, as
