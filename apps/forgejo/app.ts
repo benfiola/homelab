@@ -58,7 +58,7 @@ export const app: AppFunction = async (h) => {
       values: {
         image: {
           registry: "",
-          ...h.helmImage("code.forgejo.org/forgejo/forgejo:15.0.13"),
+          ...h.helmImage("code.forgejo.org/forgejo/forgejo:17.0.3"),
         },
         containerSecurityContext: security.container,
         podSecurityContext: security.pod,
