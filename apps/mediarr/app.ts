@@ -261,7 +261,7 @@ export const app: AppFunction = async (h) => {
       },
     })
     .addContainer("maintainerr", {
-      image: "ghcr.io/maintainerr/maintainerr:3.33.0",
+      image: "ghcr.io/maintainerr/maintainerr:3.34.0",
       containerPorts: { web: 6246 },
       env: { TZ: h.timezone },
       volumeMounts: { config: "/opt/data" },
