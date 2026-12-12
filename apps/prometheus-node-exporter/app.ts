@@ -1,6 +1,7 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
   dashboardConfigMaps,
+  nodeInstance,
   prometheusRules,
 } from "../../tools/lib/k8s/monitoring.ts";
 
@@ -17,11 +18,7 @@ export const app: AppFunction = async (h) => {
             relabelings: [
               // the kubernetes mixin selects node exporter by this job name
               { targetLabel: "job", replacement: "node-exporter" },
-              // name nodes by hostname, not by ip and port
-              {
-                sourceLabels: ["__meta_kubernetes_pod_node_name"],
-                targetLabel: "instance",
-              },
+              nodeInstance(),
             ],
           },
         },

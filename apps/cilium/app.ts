@@ -2,6 +2,7 @@ import type { AppFunction } from "../../tools/lib/app.ts";
 import {
   dashboard,
   dashboardConfigMaps,
+  nodeInstance,
   prometheusRules,
 } from "../../tools/lib/k8s/monitoring.ts";
 import {
@@ -26,6 +27,17 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext();
   const flowsPath = "/var/run/cilium/hubble/flows.log";
+
+  // the chart labels the agent and envoy targets with their node. setting relabelings replaces that, so it is repeated
+  const nodeRelabelings = [
+    {
+      sourceLabels: ["__meta_kubernetes_pod_node_name"],
+      targetLabel: "node",
+      action: "replace",
+      replacement: "${1}",
+    },
+    nodeInstance(),
+  ];
 
   const chart = await ns.helm("https://helm.cilium.io/cilium?version=1.20.5", {
     values: {
@@ -146,7 +158,9 @@ export const app: AppFunction = async (h) => {
         "io\\.cilium\\.k8s\\.policy\\.cluster node-role\\.kubernetes\\.io/control-plane kubernetes\\.io/hostname",
       nodeSelectorLabels: true,
       envoy: {
-        prometheus: { serviceMonitor: { enabled: true } },
+        prometheus: {
+          serviceMonitor: { enabled: true, relabelings: nodeRelabelings },
+        },
       },
       operator: {
         dashboards: { enabled: true, annotations: { grafana_folder: h.app } },
@@ -163,7 +177,7 @@ export const app: AppFunction = async (h) => {
       prometheus: {
         enabled: true,
         metrics: ["+cilium_bpf_syscall_duration_seconds"],
-        serviceMonitor: { enabled: true },
+        serviceMonitor: { enabled: true, relabelings: nodeRelabelings },
       },
       policyEnforcementMode: "always",
       rollOutCiliumPods: true,

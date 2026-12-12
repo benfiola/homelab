@@ -1,6 +1,7 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
   dashboardConfigMaps,
+  nodeInstance,
   prometheusRules,
 } from "../../tools/lib/k8s/monitoring.ts";
 import {
@@ -184,6 +185,7 @@ export const app: AppFunction = async (h) => {
         bearerTokenSecret: token(),
         interval: "30s",
         port: "https-metrics",
+        relabelings: [nodeInstance("endpointslice")],
         metricRelabelings: [
           {
             sourceLabels: ["exported_namespace"],
@@ -210,7 +212,10 @@ export const app: AppFunction = async (h) => {
             replacement: "$1",
           },
         ],
-        relabelings: [{ targetLabel: "job", replacement: "cadvisor" }],
+        relabelings: [
+          { targetLabel: "job", replacement: "cadvisor" },
+          nodeInstance("endpointslice"),
+        ],
         ...insecureHttps(),
         path: "/metrics/cadvisor",
       },
@@ -263,6 +268,7 @@ export const app: AppFunction = async (h) => {
           bearerTokenSecret: token(),
           port: "http-metrics",
           interval: "30s",
+          relabelings: [nodeInstance("endpoint")],
           ...insecureHttps(),
         },
       ],

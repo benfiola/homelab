@@ -34,6 +34,22 @@ const endpoint = (port: string, opts: MonitorOptions) =>
     }),
   });
 
+// names a target by the node it runs on, not by the "ip:port" it is scraped at. for the targets that are the
+// node (the kubelet, node exporter, daemonsets on the host network): there is one per node, so the name is unique.
+// `role` is the service discovery role of the monitor, which names the node label it can see
+export const nodeInstance = (
+  role: "pod" | "endpoint" | "endpointslice" = "pod",
+): Obj => ({
+  sourceLabels: [
+    role === "pod"
+      ? "__meta_kubernetes_pod_node_name"
+      : role === "endpoint"
+        ? "__meta_kubernetes_endpoint_node_name"
+        : "__meta_kubernetes_endpointslice_endpoint_node_name",
+  ],
+  targetLabel: "instance",
+});
+
 // a PodMonitor: scrapes the pods `selector` matches, on the container port named `port`. the
 // namespace is the one it is added to
 export const podMonitor = (
