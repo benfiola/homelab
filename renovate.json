@@ -161,8 +161,8 @@
       ]
     },
     {
-      "description": "GROUPING: the talos installer images and talosctl move together.",
-      "matchPackageNames": ["siderolabs/talos"],
+      "description": "GROUPING: the talos installer images, talosctl, and the talosctl image used by etcd-backup move together.",
+      "matchPackageNames": ["siderolabs/talos", "ghcr.io/siderolabs/talosctl"],
       "groupName": "talos"
     },
     {
