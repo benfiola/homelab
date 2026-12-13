@@ -227,6 +227,15 @@
       "branchTopic": "llama-cpp"
     },
     {
+      "description": "GROUPING: the envoy gateway charts (controller, crds, addons) are released together at the same version.",
+      "matchDepNames": [
+        "docker.io/envoyproxy/gateway-helm",
+        "docker.io/envoyproxy/gateway-crds-helm",
+        "docker.io/envoyproxy/gateway-addons-helm"
+      ],
+      "groupName": "envoy-gateway"
+    },
+    {
       "description": "PR NOTE: envoy-gateway supports a specific range of gateway-api releases.",
       "matchDepNames": [
         "docker.io/envoyproxy/gateway-helm",
