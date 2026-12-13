@@ -33,7 +33,7 @@ export const app: AppFunction = (h) => {
     },
   })
     .addContainer("snapshot", {
-      image: "ghcr.io/siderolabs/talosctl:v1.14.7",
+      image: "ghcr.io/siderolabs/talosctl:v1.14.8",
       args: [
         "--nodes",
         "$(NODE_IP)",
