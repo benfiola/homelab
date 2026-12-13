@@ -100,9 +100,7 @@ export const app: AppFunction = async (h) => {
 
   h.postRender((e) => {
     dashboard(e, "grafana-dashboards", (d) =>
-      d
-        .replace('"uid": "PBFA97CFB590B2093"', '"uid": "$datasource"')
-        .replace("envoy-gateway-system", h.app),
+      d.replace("envoy-gateway-system", h.app),
     );
   });
 
