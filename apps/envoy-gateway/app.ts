@@ -79,7 +79,7 @@ export const app: AppFunction = async (h) => {
   );
 
   await ns.helm(
-    "oci://docker.io/envoyproxy/gateway-addons-helm?version=1.10.0",
+    "oci://docker.io/envoyproxy/gateway-addons-helm?version=1.10.1",
     {
       release: "envoy-gateway-addons",
       values: {
