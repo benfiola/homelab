@@ -2,4 +2,4 @@
 name: homelab
 endpoint: cluster.fiola.dev
 # renovate: depName=kubernetes/kubernetes
-kubernetes: 1.37.3
+kubernetes: 1.37.4
