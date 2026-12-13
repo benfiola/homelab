@@ -19,8 +19,8 @@
     "checksum": "${url}.sha256sum",
     "unpack": "tar",
     "hashes": {
-      "amd64": "sha256-eO1ovVbSRL8mka5LoYbXjofmgU31hXPW3mCJ0OXX3dg=",
-      "arm64": "sha256-zM7PIOIEwLy7JjXF78lnL+oOM6WNAfBOlDJMrdtXIlA="
+      "amd64": "sha256-1ptEr+h8tm0QxuRbA8DI4pltePHEG3uWjX2WwD6ksS8=",
+      "arm64": "sha256-b7xiSuMnSdLp9wIf+8LB6j+wjDCMJvZOkB4EQoXAO/Q="
     }
   },
   "kubectl": {
@@ -29,8 +29,8 @@
     "checksum": "${url}.sha256",
     "unpack": "none",
     "hashes": {
-      "amd64": "sha256-mhtVryeVsl3SiNvvYjh9ubVTAIerkY0oxq0Gfy48sHw=",
-      "arm64": "sha256-2hYLQUkcxcXlddeLtmWBD7kA9w+tZm2DQJSyTsVtME8="
+      "amd64": "sha256-27eGMqPOn2TF2+mL9CANMGPvZ/gGdFzflcrw4Ul/TKg=",
+      "arm64": "sha256-Jm2nephNaX5hBix+N93+6BuVgEkT6n5WSpGIoEeE2HE="
     }
   },
   "talosctl": {
@@ -39,8 +39,8 @@
     "checksum": "https://github.com/siderolabs/talos/releases/download/v${version}/sha256sum.txt",
     "unpack": "none",
     "hashes": {
-      "amd64": "sha256-gj3rhuINefCNAAsmbmPkv/x3LugDZM5AW61WWbys+xg=",
-      "arm64": "sha256-tVN8nlmrYMdjvumrR2v5NuzUAHmf9nDh8ejhkYL4Izo="
+      "amd64": "sha256-yxP0hB2cQXY79elaigab+sXV6RS7mdTQ89U847Y6fs4=",
+      "arm64": "sha256-jMuzjc6SJi9y8fUgsZxkwfdMrp8h40GfhqrxcMsAg7A="
     }
   }
 }
