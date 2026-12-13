@@ -19,6 +19,7 @@ export const app: AppFunction = async (h) => {
     metadata: { name: database },
     spec: {
       instances: 1,
+      enablePDB: false,
       imageName: image,
       bootstrap: { initdb: { database: "forgejo", owner: "forgejo" } },
       storage: { size: "1Gi", storageClass: "replicated" },
