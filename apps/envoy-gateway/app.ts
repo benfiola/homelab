@@ -9,7 +9,7 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  await ns.helm("oci://docker.io/envoyproxy/gateway-crds-helm?version=1.10.0", {
+  await ns.helm("oci://docker.io/envoyproxy/gateway-crds-helm?version=1.10.1", {
     release: "envoy-gateway",
     values: { crds: { envoyGateway: { enabled: true } } },
   });
