@@ -15,7 +15,7 @@ export const app: AppFunction = async (h) => {
   });
 
   const chart = await ns.helm(
-    "oci://docker.io/envoyproxy/gateway-helm?version=1.10.0",
+    "oci://docker.io/envoyproxy/gateway-helm?version=1.10.1",
     {
       release: "envoy-gateway",
       values: {
