@@ -84,7 +84,16 @@ export const app: AppFunction = async (h) => {
           ],
           config: {
             cache: { ADAPTER: "memory" },
+            admin: { DEFAULT_EMAIL_NOTIFICATIONS: "enabled" },
             database: { DB_TYPE: "postgres", SSL_MODE: "require" },
+            mailer: {
+              ENABLED: true,
+              PROTOCOL: "smtp+starttls",
+              SMTP_ADDR: "postfix-mail-headless.postfix.svc",
+              SMTP_PORT: 587,
+              FROM: "forgejo@cluster.fiola.dev",
+              FORCE_TRUST_SERVER_CERT: true,
+            },
             queue: { TYPE: "level" },
             server: {
               DOMAIN: host,
@@ -112,6 +121,7 @@ export const network: NetworkFunction = (n) => {
   const forgejo = n.subject("forgejo", pod("forgejo", "forgejo"));
 
   forgejo.to(n.ref("postgresql"), tcp(5432));
+  forgejo.to(n.ref("postfix"), tcp(587));
   n.host.to(forgejo, tcp(3000));
   n.ref("gateway-personal").to(forgejo, tcp(3000, 2222));
 };

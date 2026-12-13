@@ -20,6 +20,9 @@ export const app: AppFunction = async (h) => {
             RELAYHOST: "[smtp.mailgun.org]:587",
             RELAYHOST_USERNAME: "noreply@cluster.fiola.dev",
           },
+          postfix: {
+            transport_maps: "inline:{ postfix-mail-0=discard: }",
+          },
         },
         existingSecret: "secrets",
         metrics: { enabled: true, serviceMonitor: { enabled: true } },
@@ -62,7 +65,7 @@ export const app: AppFunction = async (h) => {
   );
 
   ns.templatedSecrets("secrets", {
-    RELAYHOST_PASSWORD: h.secretRef("mailgun-smtp-password"),
+    RELAYHOST_PASSWORD: h.secretRef("alt-mailgun-smtp-password"),
   });
 
   chart.find("StatefulSet", "postfix-mail").vpa();

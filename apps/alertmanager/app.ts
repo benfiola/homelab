@@ -88,7 +88,7 @@ export const app: AppFunction = async (h) => {
         {
           emailConfigs: [
             {
-              from: "noreply@cluster.fiola.dev",
+              from: "alertmanager@cluster.fiola.dev",
               headers: [
                 {
                   key: "Subject",
@@ -103,14 +103,14 @@ export const app: AppFunction = async (h) => {
               to: "me@benfiola.com",
             },
           ],
-          name: "noreply@cluster.fiola.dev",
+          name: "alertmanager@cluster.fiola.dev",
         },
       ],
       route: {
         groupBy: ["cluster"],
         groupInterval: "5m",
         groupWait: "30s",
-        receiver: "noreply@cluster.fiola.dev",
+        receiver: "alertmanager@cluster.fiola.dev",
         repeatInterval: "12h",
         routes: [
           {
