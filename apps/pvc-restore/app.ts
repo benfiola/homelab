@@ -9,7 +9,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
   const chart = await ns.helm(
-    "oci://ghcr.io/benfiola/homelab-images/charts/pvc-restore?version=1.0.13",
+    "oci://ghcr.io/benfiola/homelab-images/charts/pvc-restore?version=1.0.14",
     {
       values: {
         config: { cacheStorageClass: "standard" },
