@@ -22,7 +22,7 @@ export const app: AppFunction = (h) => {
       },
     })
     .addContainer("music-assistant", {
-      image: "ghcr.io/benfiola/homelab-images/music-assistant:1.1.8",
+      image: "ghcr.io/benfiola/homelab-images/music-assistant:1.1.9",
       containerPorts: {
         internal: [8094, "TCP"],
         ui: [8095, "TCP"],
