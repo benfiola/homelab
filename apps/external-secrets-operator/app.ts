@@ -19,8 +19,6 @@ import {
   project,
 } from "../../tools/lib/secrets/bitwarden.ts";
 
-const tlsSecret = "bitwarden-tls-certs";
-
 export const app: AppFunction = async (h) => {
   // the helpers that push Secrets put their objects here
   const ns = h.namespace({ name: esoNamespace });
@@ -57,6 +55,7 @@ export const app: AppFunction = async (h) => {
   );
 
   const server = "bitwarden-sdk-server";
+  const tlsSecret = "bitwarden-tls-certs";
   ns.add({
     apiVersion: "cert-manager.io/v1",
     kind: "Certificate",

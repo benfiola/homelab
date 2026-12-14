@@ -579,8 +579,9 @@ export class Namespace {
     );
 
     const server = this.deployment("assets-server").addContainer("rclone", {
-      image: this.app.images.rclone,
+      image: this.app.images.toolbox,
       containerPorts: { http: 8080 },
+      cmd: ["rclone"],
       args: ["serve", "http", `source:${name}`, "--addr=:8080"],
       // listing the bucket also proves garage is reachable. liveness is only the socket: restarting
       // rclone wouldn't fix garage

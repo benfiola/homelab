@@ -6,11 +6,10 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
-const apps = ["alertmanager", "forgejo"];
-const senderAuthDir = "/etc/postfix-sender-auth";
-const relayhost = "[smtp.mailgun.org]:587";
-
 export const app: AppFunction = async (h) => {
+  const apps = ["alertmanager", "forgejo"];
+  const relayhost = "[smtp.mailgun.org]:587";
+
   const ns = h.namespace({ privileged: true });
 
   const lines = apps.map((app) => {
@@ -22,6 +21,7 @@ export const app: AppFunction = async (h) => {
     sasl_passwd: lines.join("\n") + "\n",
   });
 
+  const senderAuthDir = "/etc/postfix-sender-auth";
   const chart = await ns.helm(
     "https://bokysan.github.io/docker-postfix/mail?version=5.2.1",
     {

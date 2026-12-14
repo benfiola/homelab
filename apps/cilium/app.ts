@@ -56,7 +56,7 @@ export const app: AppFunction = async (h) => {
       extraContainers: [
         {
           name: "hubble-flows",
-          image: h.images.alpine,
+          image: h.images.toolbox,
           command: ["tail", "-n", "0", "-F", flowsPath],
           resources: {
             requests: { cpu: "5m", memory: "8Mi" },

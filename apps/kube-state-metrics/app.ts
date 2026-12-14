@@ -5,92 +5,92 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
-const fluxResources: [
-  string,
-  string,
-  string,
-  string,
-  Record<string, string[]>,
-][] = [
-  [
-    "kustomize.toolkit.fluxcd.io",
-    "v1",
-    "Kustomization",
-    "kustomizations",
-    {
-      revision: ["status", "lastAppliedRevision"],
-      source_name: ["spec", "sourceRef", "name"],
-    },
-  ],
-  [
-    "helm.toolkit.fluxcd.io",
-    "v2",
-    "HelmRelease",
-    "helmreleases",
-    {
-      revision: ["status", "history", "0", "chartVersion"],
-      chart_name: ["status", "history", "0", "chartName"],
-      chart_app_version: ["status", "history", "0", "appVersion"],
-      chart_ref_name: ["spec", "chartRef", "name"],
-      chart_source_name: ["spec", "chart", "spec", "sourceRef", "name"],
-    },
-  ],
-  [
-    "source.toolkit.fluxcd.io",
-    "v1",
-    "GitRepository",
-    "gitrepositories",
-    { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
-  ],
-  [
-    "source.toolkit.fluxcd.io",
-    "v1",
-    "Bucket",
-    "buckets",
-    {
-      revision: ["status", "artifact", "revision"],
-      endpoint: ["spec", "endpoint"],
-      bucket_name: ["spec", "bucketName"],
-    },
-  ],
-  [
-    "source.toolkit.fluxcd.io",
-    "v1",
-    "HelmRepository",
-    "helmrepositories",
-    { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
-  ],
-  [
-    "source.toolkit.fluxcd.io",
-    "v1",
-    "HelmChart",
-    "helmcharts",
-    {
-      revision: ["status", "artifact", "revision"],
-      chart_name: ["spec", "chart"],
-      chart_version: ["spec", "version"],
-    },
-  ],
-  [
-    "source.toolkit.fluxcd.io",
-    "v1",
-    "OCIRepository",
-    "ocirepositories",
-    { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
-  ],
-  ["notification.toolkit.fluxcd.io", "v1beta3", "Alert", "alerts", {}],
-  ["notification.toolkit.fluxcd.io", "v1beta3", "Provider", "providers", {}],
-  [
-    "notification.toolkit.fluxcd.io",
-    "v1",
-    "Receiver",
-    "receivers",
-    { webhook_path: ["status", "webhookPath"] },
-  ],
-];
-
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
+
+  const fluxResources: [
+    string,
+    string,
+    string,
+    string,
+    Record<string, string[]>,
+  ][] = [
+    [
+      "kustomize.toolkit.fluxcd.io",
+      "v1",
+      "Kustomization",
+      "kustomizations",
+      {
+        revision: ["status", "lastAppliedRevision"],
+        source_name: ["spec", "sourceRef", "name"],
+      },
+    ],
+    [
+      "helm.toolkit.fluxcd.io",
+      "v2",
+      "HelmRelease",
+      "helmreleases",
+      {
+        revision: ["status", "history", "0", "chartVersion"],
+        chart_name: ["status", "history", "0", "chartName"],
+        chart_app_version: ["status", "history", "0", "appVersion"],
+        chart_ref_name: ["spec", "chartRef", "name"],
+        chart_source_name: ["spec", "chart", "spec", "sourceRef", "name"],
+      },
+    ],
+    [
+      "source.toolkit.fluxcd.io",
+      "v1",
+      "GitRepository",
+      "gitrepositories",
+      { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
+    ],
+    [
+      "source.toolkit.fluxcd.io",
+      "v1",
+      "Bucket",
+      "buckets",
+      {
+        revision: ["status", "artifact", "revision"],
+        endpoint: ["spec", "endpoint"],
+        bucket_name: ["spec", "bucketName"],
+      },
+    ],
+    [
+      "source.toolkit.fluxcd.io",
+      "v1",
+      "HelmRepository",
+      "helmrepositories",
+      { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
+    ],
+    [
+      "source.toolkit.fluxcd.io",
+      "v1",
+      "HelmChart",
+      "helmcharts",
+      {
+        revision: ["status", "artifact", "revision"],
+        chart_name: ["spec", "chart"],
+        chart_version: ["spec", "version"],
+      },
+    ],
+    [
+      "source.toolkit.fluxcd.io",
+      "v1",
+      "OCIRepository",
+      "ocirepositories",
+      { revision: ["status", "artifact", "revision"], url: ["spec", "url"] },
+    ],
+    ["notification.toolkit.fluxcd.io", "v1beta3", "Alert", "alerts", {}],
+    ["notification.toolkit.fluxcd.io", "v1beta3", "Provider", "providers", {}],
+    [
+      "notification.toolkit.fluxcd.io",
+      "v1",
+      "Receiver",
+      "receivers",
+      { webhook_path: ["status", "webhookPath"] },
+    ],
+  ];
 
   const chart = await ns.helm(
     "https://prometheus-community.github.io/helm-charts/kube-state-metrics?version=9.1.1",

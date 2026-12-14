@@ -1,9 +1,7 @@
 // images shared by several apps (h.images). written as "image:" entries, so renovate finds them
 // like any other.
 const list = [
-  { key: "alpine", image: "alpine:3.25.0" },
-  { key: "toolbox", image: "ghcr.io/benfiola/homelab-images/toolbox:1.2.5" },
-  { key: "rclone", image: "rclone/rclone:1.76.1" },
+  { key: "toolbox", image: "ghcr.io/benfiola/homelab-images/toolbox:1.2.6" },
 ] as const;
 
 // an image as the repository and tag values that charts take. it is written whole, as

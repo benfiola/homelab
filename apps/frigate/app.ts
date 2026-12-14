@@ -45,7 +45,7 @@ export const app: AppFunction = async (h) => {
       },
     })
     .addInitContainer("copy-config", {
-      image: h.images.alpine,
+      image: h.images.toolbox,
       args: ["cp", "/config-map/config.yml", "/config/config.yml"],
       volumeMounts: {
         config: "/config",

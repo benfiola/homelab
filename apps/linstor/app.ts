@@ -1,10 +1,9 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 
-// the worker nodes running a linstor satellite
-// TODO: derive from talos/nodes.yaml
-const workers = ["chihuahua", "husky", "malamute", "shiba"];
-
 export const app: AppFunction = (h) => {
+  // the worker nodes running a linstor satellite
+  // TODO: derive from talos/nodes.yaml
+  const workers = ["chihuahua", "husky", "malamute", "shiba"];
   const ns = h.namespace({ name: "piraeus-operator", external: true });
 
   ns.add(

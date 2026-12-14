@@ -5,11 +5,11 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
-const host = "git.fiola.dev";
-const database = "forgejo-db";
-const databaseSecret = `${database}-app`;
-
 export const app: AppFunction = async (h) => {
+  const host = "git.fiola.dev";
+  const database = "forgejo-db";
+  const runners = ["runner"];
+
   const ns = h.namespace();
 
   const image = "ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie";
@@ -40,21 +40,36 @@ export const app: AppFunction = async (h) => {
   );
 
   h.stringSecret("admin-password");
-  // the shared secret a runner registers with: 40 hex characters, which forgejo derives the
-  // runner's identity from. 20 characters, as hex doubles them
-  h.stringSecret("runner-secret", { length: 20, encoding: "hex" });
   const secrets = ns.templatedSecrets("secrets", {
     username: "forgejo-admin",
     password: h.secretRef("admin-password"),
     "encryption-key": h.secretRef("encryption-key"),
   });
 
+  const runnerSecret = (runner: string) => `${runner}-secret`;
+  const runnerSecretNames = runners.map((runner) => {
+    const secret = runnerSecret(runner);
+    h.stringSecret(secret, { length: 20, encoding: "hex" });
+    return secret;
+  });
+  const runnerSecrets = ns.secrets("runner-secrets", runnerSecretNames);
+
   const security = h.securityContext({ uid: 1000, gid: 1000 });
 
+  const databaseSecret = `${database}-app`;
   const dbEnv = (name: string, key: string) => ({
     name: `FORGEJO__database__${name}`,
     valueFrom: { secretKeyRef: { name: databaseSecret, key } },
   });
+
+  const runnerSecretsPath = "/runner-secrets";
+  const scripts = ns.configMap(
+    "forgejo-scripts",
+    h.files("register-runners.sh"),
+  );
+
+  const server = { image: "code.forgejo.org/forgejo/forgejo:17.0.3" };
+  const serverRootlessImage = `${server.image}-rootless`;
 
   const chart = await ns.helm(
     "oci://code.forgejo.org/forgejo-helm/forgejo?version=17.3.4",
@@ -62,8 +77,42 @@ export const app: AppFunction = async (h) => {
       values: {
         image: {
           registry: "",
-          ...h.helmImage("code.forgejo.org/forgejo/forgejo:17.0.3"),
+          ...h.helmImage(server.image),
         },
+        extraContainers: [
+          {
+            name: "register-runners",
+            image: serverRootlessImage,
+            command: [
+              "sh",
+              "/scripts/register-runners.sh",
+              ...runners.map(
+                (runner) =>
+                  `${runner}:${runnerSecretsPath}/${runnerSecret(runner)}`,
+              ),
+            ],
+            env: [
+              { name: "GITEA_APP_INI", value: "/data/gitea/conf/app.ini" },
+              { name: "GITEA_CUSTOM", value: "/data/gitea" },
+              { name: "GITEA_WORK_DIR", value: "/data" },
+            ],
+            resources: { requests: { cpu: "10m", memory: "64Mi" } },
+            securityContext: security.container,
+            volumeMounts: [
+              { name: "data", mountPath: "/data" },
+              { name: "temp", mountPath: "/tmp" },
+              { name: "runner-secrets", mountPath: runnerSecretsPath },
+              { name: "scripts", mountPath: "/scripts" },
+            ],
+          },
+        ],
+        extraVolumes: [
+          {
+            name: "runner-secrets",
+            secret: { secretName: runnerSecrets.name },
+          },
+          { name: "scripts", configMap: { name: scripts.metadata.name } },
+        ],
         containerSecurityContext: security.container,
         podSecurityContext: security.pod,
         persistence: {

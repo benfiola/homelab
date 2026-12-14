@@ -6,15 +6,15 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
-// each vlan's gateway gets a fixed address from the cilium load balancer pool
-const staticIps = {
-  family: "192.168.33.2",
-  personal: "192.168.33.3",
-  infrastructure: "192.168.33.4",
-  friends: "192.168.33.7",
-};
-
 export const app: AppFunction = (h) => {
+  // each vlan's gateway gets a fixed address from the cilium load balancer pool
+  const staticIps = {
+    family: "192.168.33.2",
+    personal: "192.168.33.3",
+    infrastructure: "192.168.33.4",
+    friends: "192.168.33.7",
+  };
+
   const ns = h.namespace();
 
   ns.add({

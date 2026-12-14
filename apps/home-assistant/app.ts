@@ -23,11 +23,17 @@ export const app: AppFunction = (h) => {
     ),
   );
 
+  const scripts = ns.configMap(
+    "home-assistant-scripts",
+    h.files("copy-config.sh"),
+  );
+
   const workload = ns
     .statefulSet("home-assistant", {
       securityContext: { gid: 0, uid: 0 },
       volumes: {
         "config-map": { configMap: config.metadata.name },
+        scripts: { configMap: scripts.metadata.name },
         config: { pvc: { size: "256Mi", storageClass: "replicated" } },
         media: { pvc: { size: "256Mi", storageClass: "replicated" } },
       },
@@ -36,10 +42,11 @@ export const app: AppFunction = (h) => {
       },
     })
     .addInitContainer("copy-config", {
-      image: h.images.alpine,
-      args: ["sh", "-e", "-c", "cp /config-map/* /config/"],
+      image: h.images.toolbox,
+      args: ["sh", "/scripts/copy-config.sh"],
       volumeMounts: {
         "config-map": "/config-map",
+        scripts: "/scripts",
         config: "/config",
       },
     })
