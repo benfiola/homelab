@@ -6,8 +6,21 @@ import {
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
 
+const apps = ["alertmanager", "forgejo"];
+const senderAuthDir = "/etc/postfix-sender-auth";
+const relayhost = "[smtp.mailgun.org]:587";
+
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ privileged: true });
+
+  const lines = apps.map((app) => {
+    const email = `${app}@cluster.fiola.dev`;
+    const ref = h.secretRef(`${app}-mailgun-smtp-password`);
+    return `${email} ${email}:${ref}`;
+  });
+  ns.templatedSecrets("sender-auth", {
+    sasl_passwd: lines.join("\n") + "\n",
+  });
 
   const chart = await ns.helm(
     "https://bokysan.github.io/docker-postfix/mail?version=5.2.1",
@@ -17,14 +30,28 @@ export const app: AppFunction = async (h) => {
         config: {
           general: {
             ALLOW_EMPTY_SENDER_DOMAINS: "true",
-            RELAYHOST: "[smtp.mailgun.org]:587",
-            RELAYHOST_USERNAME: "noreply@cluster.fiola.dev",
+            RELAYHOST: relayhost,
           },
           postfix: {
             transport_maps: "inline:{ postfix-mail-0=discard: }",
+            maximal_queue_lifetime: "1h",
+            bounce_queue_lifetime: "1h",
+            smtp_sender_dependent_authentication: "yes",
+            smtp_sasl_auth_enable: "yes",
+            smtp_sasl_password_maps: `texthash:${senderAuthDir}/sasl_passwd`,
+            smtp_sasl_security_options: "noanonymous",
+            smtp_sasl_tls_security_options: "noanonymous",
           },
         },
-        existingSecret: "secrets",
+        extraVolumes: [
+          {
+            name: "sender-auth",
+            secret: { secretName: "sender-auth", defaultMode: 0o600 },
+          },
+        ],
+        extraVolumeMounts: [
+          { name: "sender-auth", mountPath: senderAuthDir, readOnly: true },
+        ],
         metrics: { enabled: true, serviceMonitor: { enabled: true } },
         recreateOnRedeploy: false,
         container: {
@@ -63,11 +90,6 @@ export const app: AppFunction = async (h) => {
       },
     },
   );
-
-  ns.templatedSecrets("secrets", {
-    RELAYHOST_PASSWORD: h.secretRef("alt-mailgun-smtp-password"),
-  });
-
   chart.find("StatefulSet", "postfix-mail").vpa();
 };
 

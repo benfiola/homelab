@@ -15,6 +15,7 @@ import {
   type GarageKey,
   type GarageKeyOptions,
 } from "./k8s/garage.ts";
+import { podMonitor, Service, type MonitorOptions } from "./k8s/monitoring.ts";
 import type { NetworkFunction } from "./k8s/network-policy.ts";
 import {
   GrpcRoute,
@@ -26,8 +27,6 @@ import {
 } from "./k8s/routes.ts";
 import {
   appSecrets,
-  type EntryName,
-  type SecretEntry,
   appTemplatedSecrets,
   bucketSyncKeys,
   esoNamespace,
@@ -36,9 +35,10 @@ import {
   pushStore,
   secretKeys,
   secretRef,
+  type EntryName,
+  type SecretEntry,
   type SecretKeys,
 } from "./k8s/secrets.ts";
-import { podMonitor, Service, type MonitorOptions } from "./k8s/monitoring.ts";
 import { nasVolume } from "./k8s/storage.ts";
 import { volsyncBackup, type VolsyncBackupOptions } from "./k8s/volsync.ts";
 import {
@@ -47,8 +47,8 @@ import {
   vpa,
   Workload,
   type CronJobOptions,
-  type ProbeTarget,
   type ProbesOptions,
+  type ProbeTarget,
   type SecurityContextOptions,
   type VpaOptions,
   type VpaTarget,
