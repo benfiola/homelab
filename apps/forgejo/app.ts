@@ -40,6 +40,9 @@ export const app: AppFunction = async (h) => {
   );
 
   h.stringSecret("admin-password");
+  // the shared secret a runner registers with: 40 hex characters, which forgejo derives the
+  // runner's identity from. 20 characters, as hex doubles them
+  h.stringSecret("runner-secret", { length: 20, encoding: "hex" });
   const secrets = ns.templatedSecrets("secrets", {
     username: "forgejo-admin",
     password: h.secretRef("admin-password"),
