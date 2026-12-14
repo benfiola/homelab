@@ -16,6 +16,7 @@ export const app: AppFunction = async (h) => {
   const managed = [
     ["Deployment", "virt-api"],
     ["Deployment", "virt-controller"],
+    ["Deployment", "virt-exportproxy"],
     ["DaemonSet", "virt-handler"],
   ];
 
@@ -24,6 +25,9 @@ export const app: AppFunction = async (h) => {
     kind: "KubeVirt",
     metadata: { name: "kubevirt" },
     spec: {
+      configuration: {
+        developerConfiguration: { disabledFeatureGates: ["Template"] },
+      },
       infra: { nodePlacement: {} },
       customizeComponents: {
         patches: managed.map(([resourceType, resourceName]) => ({
@@ -60,6 +64,10 @@ export const network: NetworkFunction = (n) => {
     "virt-controller",
     pod("virt-controller", "kubevirt"),
   );
+  const exportProxy = n.subject(
+    "virt-exportproxy",
+    pod("virt-exportproxy", "kubevirt"),
+  );
   const handler = n.subject("virt-handler", pod("virt-handler", "kubevirt"));
   const operator = n.subject("virt-operator", pod("virt-operator", "kubevirt"));
   const installStrategy = n.subject(
@@ -79,6 +87,10 @@ export const network: NetworkFunction = (n) => {
   controller.to(n.kubeApiServer, tcp(6443));
   n.host.to(controller, tcp(8443));
   n.ref("prometheus").to(controller, tcp(8443));
+
+  exportProxy.to(n.kubeApiServer, tcp(6443));
+  n.host.to(exportProxy, tcp(8443));
+  n.ref("prometheus").to(exportProxy, tcp(8443));
 
   handler.to(n.kubeApiServer, tcp(6443));
   n.host.to(handler, tcp(8443));
