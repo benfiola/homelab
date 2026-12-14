@@ -1,15 +1,10 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
   component,
+  pod,
   tcp,
   type NetworkFunction,
 } from "../../tools/lib/k8s/network-policy.ts";
-
-const managed = [
-  ["Deployment", "virt-api"],
-  ["Deployment", "virt-controller"],
-  ["DaemonSet", "virt-handler"],
-];
 
 export const app: AppFunction = async (h) => {
   const ns = h.namespace({ external: true });
@@ -17,6 +12,12 @@ export const app: AppFunction = async (h) => {
   const bundle = await ns.manifest(
     "https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/kubevirt-operator.yaml",
   );
+
+  const managed = [
+    ["Deployment", "virt-api"],
+    ["Deployment", "virt-controller"],
+    ["DaemonSet", "virt-handler"],
+  ];
 
   ns.add({
     apiVersion: "kubevirt.io/v1",
@@ -33,7 +34,7 @@ export const app: AppFunction = async (h) => {
             spec: {
               template: {
                 metadata: {
-                  labels: { "app.kubernetes.io/component": resourceName },
+                  labels: { "app.kubernetes.io/name": resourceName },
                 },
               },
             },
@@ -47,25 +48,23 @@ export const app: AppFunction = async (h) => {
 
   h.postRender((e) => {
     const operator = e.find({ kind: "Deployment", name: "virt-operator" });
-    operator.spec.template.metadata.labels["app.kubernetes.io/component"] =
+    operator.spec.template.metadata.labels["app.kubernetes.io/name"] =
       "virt-operator";
     delete operator.spec.template.spec.affinity.nodeAffinity;
   });
 };
 
 export const network: NetworkFunction = (n) => {
-  const api = n.subject("virt-api", component("virt-api", "kubevirt"));
+  const api = n.subject("virt-api", pod("virt-api", "kubevirt"));
   const controller = n.subject(
     "virt-controller",
-    component("virt-controller", "kubevirt"),
+    pod("virt-controller", "kubevirt"),
   );
-  const handler = n.subject(
-    "virt-handler",
-    component("virt-handler", "kubevirt"),
-  );
-  const operator = n.subject(
-    "virt-operator",
-    component("virt-operator", "kubevirt"),
+  const handler = n.subject("virt-handler", pod("virt-handler", "kubevirt"));
+  const operator = n.subject("virt-operator", pod("virt-operator", "kubevirt"));
+  const installStrategy = n.subject(
+    "virt-install-strategy",
+    component("kubevirt", "kubevirt"),
   );
 
   api.to(n.kubeApiServer, tcp(6443));
@@ -74,15 +73,21 @@ export const network: NetworkFunction = (n) => {
   api.to(operator, tcp(8443));
   api.to(api, tcp(8443));
   n.controlPlane.to(api, tcp(8443));
+  n.host.to(api, tcp(8443));
   n.ref("prometheus").to(api, tcp(8443));
 
   controller.to(n.kubeApiServer, tcp(6443));
+  n.host.to(controller, tcp(8443));
   n.ref("prometheus").to(controller, tcp(8443));
 
   handler.to(n.kubeApiServer, tcp(6443));
+  n.host.to(handler, tcp(8443));
   n.ref("prometheus").to(handler, tcp(8443));
 
   operator.to(n.kubeApiServer, tcp(6443));
   n.controlPlane.to(operator, tcp(8444));
+  n.host.to(operator, tcp(8443));
   n.ref("prometheus").to(operator, tcp(8443));
+
+  installStrategy.to(n.kubeApiServer, tcp(6443));
 };
