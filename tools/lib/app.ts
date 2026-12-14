@@ -31,12 +31,14 @@ import {
   bucketSyncKeys,
   esoNamespace,
   generatedExternalSecret,
+  generatedPassword,
   generatedKey,
   pushStore,
   secretKeys,
   secretRef,
   type EntryName,
   type SecretEntry,
+  type StringOptions,
   type SecretKeys,
 } from "./k8s/secrets.ts";
 import { nasVolume } from "./k8s/storage.ts";
@@ -128,7 +130,7 @@ export class App {
   private readonly hooks: ((e: Editor) => void)[] = [];
   private readonly pushStores = new Set<string>();
   private readonly pushed = new Set<string>();
-  private readonly generated = new Set<string>();
+  private readonly generated = new Map<string, string>();
   private readonly garageGrants = new Map<string, Obj>();
 
   constructor(app: string, dir: string) {
@@ -228,14 +230,19 @@ export class App {
     return secretRef(key, this.app);
   }
 
-  // generates a string once, as a key of the app's section of the `apps` secret
-  stringSecret(name: string): void {
+  // generates a string once, as a key of the app's section of the `apps` secret. asking again
+  // for the same string changes nothing, unless its options differ
+  stringSecret(name: string, opts: StringOptions = {}): void {
     const key = generatedKey(this.app, name);
-    if (!this.generated.has(key)) {
-      this.generated.add(key);
-      this.track(
-        generatedExternalSecret(this.app, name, "string"),
-        esoNamespace,
+    const options = JSON.stringify(opts);
+    const existing = this.generated.get(key);
+    if (existing === undefined) {
+      this.generated.set(key, options);
+      this.track(generatedPassword(this.app, name, opts), esoNamespace);
+      this.track(generatedExternalSecret(this.app, name), esoNamespace);
+    } else if (existing !== options) {
+      throw new Error(
+        `${this.app} generates ${name} twice, with different options: ${existing} and ${options}`,
       );
     }
   }

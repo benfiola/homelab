@@ -9,7 +9,7 @@ import {
   appTemplatedSecrets,
   bucketSyncKeys,
   generatedExternalSecret,
-  generatorObjects,
+  generatedPassword,
   mergeGenerated,
   pushSecret,
   pushStore,
@@ -146,28 +146,38 @@ describe("pushSecret", () => {
 
 describe("generated secrets", () => {
   test("a value is generated once, into a Secret that the ExternalSecret owns", () => {
-    const { spec, metadata } = generatedExternalSecret(
-      "garage",
-      "admin-token",
-      "string",
-    );
+    const { spec, metadata } = generatedExternalSecret("garage", "admin-token");
     assert.equal(metadata.name, "generated-garage-admin-token");
     assert.equal(spec.target.name, "generated-garage-admin-token");
     assert.equal(spec.refreshInterval, "0");
-    assert.equal(spec.dataFrom[0].sourceRef.generatorRef.name, "password");
+    assert.equal(
+      spec.dataFrom[0].sourceRef.generatorRef.name,
+      "generated-garage-admin-token",
+    );
   });
 
-  test("the generators are created once, whatever the values", () => {
-    assert.deepEqual(
-      generatorObjects().map((o) => o.kind),
-      ["Password"],
-    );
+  test("each value has a generator of its own, named as its Secret", () => {
+    const { kind, metadata, spec } = generatedPassword("garage", "admin-token");
+    assert.equal(kind, "Password");
+    assert.equal(metadata.name, "generated-garage-admin-token");
+    assert.equal(spec.length, 32);
+    assert.equal(spec.symbols, 0);
+    assert.equal("encoding" in spec, false);
+  });
+
+  test("a value can be longer, and encoded: hex doubles the length it is given", () => {
+    const { spec } = generatedPassword("forgejo", "runner-secret", {
+      length: 20,
+      encoding: "hex",
+    });
+    assert.equal(spec.length, 20);
+    assert.equal(spec.encoding, "hex");
   });
 
   test("the merged Secret reads the apps blob and what every app generates", () => {
     const apps = new Map([
-      ["db", [generatedExternalSecret("db", "password", "string")]],
-      ["web", [generatedExternalSecret("web", "token", "string")]],
+      ["db", [generatedExternalSecret("db", "password")]],
+      ["web", [generatedExternalSecret("web", "token")]],
     ]);
     const [merged, ...rest] = mergeGenerated(apps);
     assert.equal(rest.length, 0);
@@ -331,7 +341,7 @@ describe(
     // the merge reads generated values as keys of the data, like the apps blob
     const merge = (blob: string, generated: [string, string, string][]) => {
       const objects = generated.map(([app, key]) =>
-        generatedExternalSecret(app, key, "string"),
+        generatedExternalSecret(app, key),
       );
       const [merged] = mergeGenerated(new Map([["all", objects]]));
       const template = merged.spec.target.template.data.apps as string;

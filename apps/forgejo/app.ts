@@ -40,7 +40,6 @@ export const app: AppFunction = async (h) => {
   );
 
   h.stringSecret("admin-password");
-  h.stringSecret("encryption-key");
   const secrets = ns.templatedSecrets("secrets", {
     username: "forgejo-admin",
     password: h.secretRef("admin-password"),

@@ -10,7 +10,6 @@ import {
   blobSecret,
   credentialsSecret,
   esoNamespace,
-  generatorObjects,
   pusherServiceAccount,
   pushStore,
 } from "../../tools/lib/k8s/secrets.ts";
@@ -139,7 +138,7 @@ export const app: AppFunction = async (h) => {
   });
 
   // the build adds the merged Secret (see mergeGenerated), which reads this namespace through the store
-  ns.add(pushStore(esoNamespace), ...generatorObjects());
+  ns.add(pushStore(esoNamespace));
 
   ns.add(
     {

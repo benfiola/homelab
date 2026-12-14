@@ -160,6 +160,48 @@ describe("App", () => {
       );
     });
 
+    test("a generated value has a generator of its own, made as the value is, with its options", async () => {
+      const h = via("forgejo", (h) => {
+        h.stringSecret("runner-secret", { length: 20, encoding: "hex" });
+        h.stringSecret("runner-secret", { length: 20, encoding: "hex" });
+        h.stringSecret("admin-password");
+      });
+      const generators = h.objects().filter((o) => o.kind === "Password");
+      assert.deepEqual(
+        generators.map((o) => [
+          o.metadata.name,
+          o.spec.length,
+          o.spec.encoding,
+        ]),
+        [
+          ["generated-forgejo-runner-secret", 20, "hex"],
+          ["generated-forgejo-admin-password", 32, undefined],
+        ],
+      );
+      for (const generator of generators) {
+        assert.equal(generator.metadata.namespace, "external-secrets-operator");
+      }
+      const refs = h
+        .objects()
+        .filter((o) => o.kind === "ExternalSecret")
+        .map((o) => o.spec.dataFrom[0].sourceRef.generatorRef.name);
+      assert.deepEqual(refs, [
+        "generated-forgejo-runner-secret",
+        "generated-forgejo-admin-password",
+      ]);
+    });
+
+    test("asking for the same value with other options fails", async () => {
+      assert.throws(
+        () =>
+          via("db", (h) => {
+            h.stringSecret("password");
+            h.stringSecret("password", { length: 20 });
+          }),
+        /generates password twice/,
+      );
+    });
+
     test("entries name a key, and can take it from another section under another name", async () => {
       let credentials: ReturnType<Namespace["secrets"]> | undefined;
       const h = via("web", (h) => {

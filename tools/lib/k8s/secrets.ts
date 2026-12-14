@@ -25,24 +25,37 @@ export const blobSecret = "apps";
 const mergedSecret = "merged";
 const mergeRefreshInterval = "5s";
 
-// the kinds of generated value: the generator its values share, and the key it writes
-const generators = {
-  string: {
-    object: {
-      apiVersion: "generators.external-secrets.io/v1alpha1",
-      kind: "Password",
-      metadata: { name: "password" },
-      // no symbols: values go into env vars and command lines
-      spec: { length: 32, symbols: 0, allowRepeat: true },
-    },
-    key: "password",
-  },
-} as const;
-export type GeneratedKind = keyof typeof generators;
+// how a generated string is made
+export interface StringOptions {
+  // before encoding: hex doubles it (20 makes the 40 characters of a hex secret). default 32
+  length?: number;
+  // default none: letters and digits
+  encoding?: "base32" | "base64" | "base64url" | "hex";
+}
 
-// the generators, which the ESO app creates
-export const generatorObjects = (): Obj[] =>
-  Object.values(generators).map((g) => g.object);
+// the key a password generator writes
+const passwordKey = "password";
+
+const passwordApiVersion = "generators.external-secrets.io/v1alpha1";
+
+// the generator of a generated string, named as its Secret: one for each, so that its options are
+// its own
+export const generatedPassword = (
+  owner: string,
+  name: string,
+  opts: StringOptions = {},
+): Obj => ({
+  apiVersion: passwordApiVersion,
+  kind: "Password",
+  metadata: { name: generatedKey(owner, name) },
+  // no symbols: values go into env vars and command lines
+  spec: {
+    length: opts.length ?? 32,
+    symbols: 0,
+    allowRepeat: true,
+    ...(opts.encoding && { encoding: opts.encoding }),
+  },
+});
 
 // the Secret holding a generated value
 export const generatedKey = (owner: string, name: string) =>
@@ -79,12 +92,7 @@ const generatedName = "homelab.benfiola.com/generated-key";
 
 // runs a generator once, into the Secret `generatedKey` names. it owns the Secret: deleting it
 // generates a new value
-export const generatedExternalSecret = (
-  owner: string,
-  name: string,
-  kind: GeneratedKind,
-): Obj => {
-  const { object } = generators[kind];
+export const generatedExternalSecret = (owner: string, name: string): Obj => {
   const key = generatedKey(owner, name);
   return {
     apiVersion: "external-secrets.io/v1",
@@ -101,9 +109,9 @@ export const generatedExternalSecret = (
         {
           sourceRef: {
             generatorRef: {
-              apiVersion: object.apiVersion,
-              kind: object.kind,
-              name: object.metadata.name,
+              apiVersion: passwordApiVersion,
+              kind: "Password",
+              name: key,
             },
           },
         },
@@ -124,18 +132,12 @@ interface GeneratedSecret {
 const generatedSecrets = (objects: Obj[]): GeneratedSecret[] =>
   objects
     .filter((o) => o.metadata?.annotations?.[generatedApp] !== undefined)
-    .map((o) => {
-      const { kind } = o.spec.dataFrom[0].sourceRef.generatorRef;
-      const generator = Object.values(generators).find(
-        (g) => g.object.kind === kind,
-      )!;
-      return {
-        secret: o.metadata.name,
-        property: generator.key,
-        app: o.metadata.annotations[generatedApp],
-        key: o.metadata.annotations[generatedName],
-      };
-    });
+    .map((o) => ({
+      secret: o.metadata.name,
+      property: passwordKey,
+      app: o.metadata.annotations[generatedApp],
+      key: o.metadata.annotations[generatedName],
+    }));
 
 // sets each generated value in its app's section of the `apps` file, which fails if the file has
 // that key already
