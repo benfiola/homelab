@@ -27,6 +27,11 @@ export const app: AppFunction = async (h) => {
     spec: {
       configuration: {
         developerConfiguration: { disabledFeatureGates: ["Template"] },
+        seccompConfiguration: {
+          virtualMachineInstanceProfile: {
+            customProfile: { runtimeDefaultProfile: true },
+          },
+        },
       },
       infra: { nodePlacement: {} },
       customizeComponents: {
