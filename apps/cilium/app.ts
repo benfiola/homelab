@@ -154,6 +154,7 @@ export const app: AppFunction = async (h) => {
       labels:
         "kubernetes\\.io/hostname k8s-app app node-role\\.kubernetes\\.io/control-plane gateway\\.envoyproxy\\.io/owning-gateway-name",
       loadBalancer: { mode: "dsr", dsrDispatch: "geneve" },
+      socketLB: { hostNamespaceOnly: true },
       nodeLabels:
         "io\\.cilium\\.k8s\\.policy\\.cluster node-role\\.kubernetes\\.io/control-plane kubernetes\\.io/hostname",
       nodeSelectorLabels: true,
