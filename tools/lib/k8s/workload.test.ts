@@ -50,6 +50,122 @@ describe("securityContext", () => {
   });
 });
 
+describe("block volumes", () => {
+  const block = { pvc: { size: "10Gi", storageClass: "fast", block: true } };
+  const make = (volumes: Record<string, any> = { disk: block }) =>
+    new Workload("StatefulSet", "x", { volumes });
+
+  test("a claim with block set is a block claim, and one without is a filesystem claim", () => {
+    const [claim] = make().objects()[0].spec.volumeClaimTemplates;
+    assert.equal(claim.spec.volumeMode, "Block");
+    const [plain] = make({
+      disk: { pvc: { size: "1Gi", storageClass: "fast" } },
+    }).objects()[0].spec.volumeClaimTemplates;
+    assert.equal("volumeMode" in plain.spec, false);
+  });
+
+  test("a container gets a block volume as a device", () => {
+    const container = make()
+      .addContainer("c", { image: "i", volumeDevices: { disk: "/dev/disk0" } })
+      .objects()[0].spec.template.spec.containers[0];
+    assert.deepEqual(container.volumeDevices, [
+      { name: "disk", devicePath: "/dev/disk0" },
+    ]);
+    assert.equal("volumeMounts" in container, false);
+  });
+
+  test("an existing claim can be a block volume too", () => {
+    const workload = new Workload("Deployment", "x", {
+      volumes: { disk: { pvc: { name: "existing", block: true } } },
+    }).addContainer("c", { image: "i", volumeDevices: { disk: "/dev/d" } });
+    assert.equal(workload.objects()[0].spec.template.spec.containers.length, 1);
+  });
+
+  test("mounting a block volume is an error that says to use volumeDevices", () => {
+    assert.throws(
+      () =>
+        make().addContainer("c", { image: "i", volumeMounts: { disk: "/d" } }),
+      /volumeDevices/,
+    );
+  });
+
+  test("a device that isn't a block volume, or a relative device path, is an error", () => {
+    const plain = { cfg: { configMap: "cm" } };
+    assert.throws(
+      () =>
+        make(plain).addContainer("c", {
+          image: "i",
+          volumeDevices: { cfg: "/dev/d" },
+        }),
+      /block volumes only/,
+    );
+    assert.throws(
+      () =>
+        make().addContainer("c", {
+          image: "i",
+          volumeDevices: { disk: "dev/d" },
+        }),
+      /absolute/,
+    );
+  });
+});
+
+describe("ephemeral volumes", () => {
+  const claim = (ephemeral: Record<string, any>) =>
+    new Workload("Deployment", "x", {
+      volumes: { scratch: { ephemeral } as any },
+    }).objects()[0].spec.template.spec.volumes[0].ephemeral.volumeClaimTemplate
+      .spec;
+
+  test("take the standard storage class unless given another", () => {
+    assert.equal(claim({ size: "1Gi" }).storageClassName, "standard");
+    assert.equal(
+      claim({ size: "1Gi", storageClass: "fast" }).storageClassName,
+      "fast",
+    );
+  });
+
+  test("are block claims with block set, and filesystem claims without", () => {
+    assert.equal(claim({ size: "1Gi", block: true }).volumeMode, "Block");
+    assert.equal("volumeMode" in claim({ size: "1Gi" }), false);
+  });
+
+  test("and a block one is a device to a container, and an error to mount", () => {
+    const workload = new Workload("Deployment", "x", {
+      volumes: { scratch: { ephemeral: { size: "1Gi", block: true } } },
+    });
+    workload.addContainer("c", {
+      image: "i",
+      volumeDevices: { scratch: "/dev/s" },
+    });
+    assert.throws(
+      () =>
+        workload.addContainer("d", {
+          image: "i",
+          volumeMounts: { scratch: "/s" },
+        }),
+      /volumeDevices/,
+    );
+  });
+});
+
+describe("privileged and runtimeClassName", () => {
+  test("a container is not privileged unless asked, and may then escalate", () => {
+    const { container } = securityContext();
+    assert.equal("privileged" in container, false);
+    const privileged = securityContext({ uid: 0, privileged: true }).container;
+    assert.equal(privileged.privileged, true);
+    assert.equal(privileged.allowPrivilegeEscalation, true);
+  });
+
+  test("a workload runs its pods in the runtime class it is given, if any", () => {
+    const spec = (opts = {}) =>
+      new Workload("Deployment", "x", opts).objects()[0].spec.template.spec;
+    assert.equal(spec({ runtimeClassName: "kata" }).runtimeClassName, "kata");
+    assert.equal("runtimeClassName" in spec(), false);
+  });
+});
+
 describe("Workload", () => {
   const claim = { pvc: { size: "1Gi", storageClass: "fast" } };
 

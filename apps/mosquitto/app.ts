@@ -38,6 +38,7 @@ export const app: AppFunction = (h) => {
         auth: "/auth",
       },
       env: {
+        PASSWORD_FILE: "/auth/password_file",
         PASSWORD_FRIGATE: secrets.key("frigate-password"),
         PASSWORD_HOME_ASSISTANT: secrets.key("home-assistant-password"),
       },

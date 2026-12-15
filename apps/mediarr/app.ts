@@ -30,6 +30,10 @@ export const app: AppFunction = async (h) => {
   ]);
   ns.nasVolume("media");
 
+  // what the scripts share: the data volume's marker of being initialized, and the vpn's routing
+  const initialized = { dir: "/data", file: "/data/.initialized" };
+  const vpn = { table: "51820", interface: "tun0", mss: "1300" };
+
   const scripts = ns.configMap(
     "mediarr-mediarr-config-map-scripts",
     h.files(
@@ -69,6 +73,7 @@ export const app: AppFunction = async (h) => {
     image: toolbox,
     cmd: ["bash"],
     args: ["/scripts/init-data.sh"],
+    env: { DATA_DIR: initialized.dir, INITIALIZED_FILE: initialized.file },
     volumeMounts: {
       scripts: "/scripts",
       data: "/data",
@@ -82,6 +87,7 @@ export const app: AppFunction = async (h) => {
       image: toolbox,
       cmd: ["bash"],
       args: ["/scripts/wait-for-data-init.sh"],
+      env: { INITIALIZED_FILE: initialized.file, TIMEOUT: "30" },
       volumeMounts: {
         "wfdi-scripts": "/scripts",
         "wfdi-data": "/data",
@@ -114,6 +120,11 @@ export const app: AppFunction = async (h) => {
       WIREGUARD_MTU: "1360",
       WIREGUARD_PERSISTENT_KEEPALIVE_INTERVAL: "5s",
       WIREGUARD_PRIVATE_KEY: secrets.key("vpn-wireguard-private-key"),
+      // for the scripts that run in the container (clear-ip-rules.sh, run-speed-check.sh)
+      ROUTING_TABLE: vpn.table,
+      SPEED_CHECK_URL: "https://proof.ovh.net/files/100Mb.dat",
+      SPEED_CHECK_BYTES: "20971520",
+      SPEED_CHECK_SECONDS: "10",
     };
 
     if (opts.portForwarding) {
@@ -158,6 +169,11 @@ export const app: AppFunction = async (h) => {
       },
       cmd: ["/bin/sh"],
       args: ["/scripts/mss-clamp.sh"],
+      env: {
+        ROUTING_TABLE: vpn.table,
+        VPN_INTERFACE: vpn.interface,
+        MSS: vpn.mss,
+      },
       volumeMounts: {
         "mss-clamp-scripts": "/scripts",
       },

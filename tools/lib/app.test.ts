@@ -382,6 +382,11 @@ describe("App", () => {
     });
   });
 
+  test("nasVolume gives back what a volume mounts it by", () => {
+    const h = new App("web", "/apps/web");
+    assert.deepEqual(h.namespace().nasVolume("media"), { name: "media" });
+  });
+
   test("nasVolume adds a volume and its claim", async () => {
     const h = new App("web", "/apps/web");
     h.namespace().nasVolume("media");
@@ -461,6 +466,25 @@ describe("App", () => {
       storageClassName: "replicated",
       resources: { requests: { storage: "1Gi" } },
     });
+  });
+
+  test("a block pvc is a block claim, and says so to the volume that mounts it", () => {
+    const h = new App("web", "/apps/web");
+    const ns = h.namespace();
+    const claim = ns.pvc("disk", {
+      size: "1Gi",
+      storageClass: "standard",
+      block: true,
+    });
+    assert.deepEqual(claim, { name: "disk", block: true });
+    const [pvc] = withoutNamespace(h.objects()).filter(
+      (o) => o.kind === "PersistentVolumeClaim",
+    );
+    assert.equal(pvc.spec.volumeMode, "Block");
+    ns.deployment("x", { volumes: { disk: { pvc: claim } } }).addContainer(
+      "c",
+      { image: "i", volumeDevices: { disk: "/dev/disk" } },
+    );
   });
 
   test("a cron job backs up its volume's PVC, as its pods' user", () => {

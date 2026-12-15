@@ -44,6 +44,7 @@ export const app: AppFunction = (h) => {
     .addInitContainer("copy-config", {
       image: h.images.toolbox,
       args: ["sh", "/scripts/copy-config.sh"],
+      env: { SOURCE_DIR: "/config-map", TARGET_DIR: "/config" },
       volumeMounts: {
         "config-map": "/config-map",
         scripts: "/scripts",

@@ -12,13 +12,13 @@ imageConfig:
   schematic:
     customization:
       extraKernelArgs:
-        # temporary: testing whether PCIe ASPM on the OCuLink GPU link causes shiba's 0x00800800 resets
         - pcie_aspm=off
       systemExtensions:
         officialExtensions:
           - siderolabs/amd-ucode
           - siderolabs/drbd
+          - siderolabs/kata-containers
           - siderolabs/nvidia-container-toolkit-lts
           - siderolabs/nvidia-open-gpu-kernel-modules-lts
 # renovate: depName=siderolabs/talos
-image: factory.talos.dev/metal-installer/3aef790cb67f1d8b897c093700a4b06662a135694a3a3983b09811c3f29363be:v1.14.8
+image: factory.talos.dev/metal-installer/89372a6dcc421ade15e227ace803058382a13883e5c1d34b4c31d2fc112bb74f:v1.14.8

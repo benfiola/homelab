@@ -35,15 +35,12 @@ export const app: AppFunction = (h) => {
     })
     .addInitContainer("download-model", {
       image: h.images.toolbox,
-      args: [
-        "bash",
-        "/scripts/download-models.sh",
-        assets.url,
-        "/data",
-        files.model,
-        files.mmproj,
-        files.mtp,
-      ],
+      args: ["bash", "/scripts/download-models.sh"],
+      env: {
+        ASSET_SERVER: assets.url,
+        DATA_DIR: "/data",
+        FILES: [files.model, files.mmproj, files.mtp].join("\n"),
+      },
       volumeMounts: {
         data: "/data",
         scripts: "/scripts",

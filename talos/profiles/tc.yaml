@@ -15,5 +15,6 @@ imageConfig:
         officialExtensions:
           - siderolabs/drbd
           - siderolabs/i915
+          - siderolabs/kata-containers
 # renovate: depName=siderolabs/talos
-image: factory.talos.dev/metal-installer/322dbdfae3877a291f8977311656b2267aacfe7c15a483f56904d65050814a0c:v1.14.8
+image: factory.talos.dev/metal-installer/5dc730b46ee112113332a08bba90c7c03e30566368999a3a255b3494802cdce1:v1.14.8

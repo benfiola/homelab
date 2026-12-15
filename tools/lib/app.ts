@@ -49,6 +49,8 @@ import {
   vpa,
   Workload,
   type CronJobOptions,
+  type PvcOptions,
+  type PvcRef,
   type ProbesOptions,
   type ProbeTarget,
   type SecurityContextOptions,
@@ -370,11 +372,9 @@ export class Namespace {
   }
 
   // a PVC of its own, for a workload that can't make one (only a StatefulSet does). mount it with
-  // `{ pvc: <what this returns> }`
-  pvc(
-    name: string,
-    opts: { size: string; storageClass: string },
-  ): { name: string } {
+  // `{ pvc: <what this returns> }`. `block` makes it a raw block device, which a container
+  // takes through `volumeDevices` rather than `volumeMounts`
+  pvc(name: string, opts: PvcOptions): PvcRef {
     this.add({
       apiVersion: "v1",
       kind: "PersistentVolumeClaim",
@@ -382,10 +382,11 @@ export class Namespace {
       spec: {
         accessModes: ["ReadWriteOnce"],
         storageClassName: opts.storageClass,
+        ...(opts.block && { volumeMode: "Block" }),
         resources: { requests: { storage: opts.size } },
       },
     });
-    return { name };
+    return opts.block ? { name, block: true } : { name };
   }
 
   // an https route (with its listener); add where it sends traffic with `.match()`
@@ -504,10 +505,11 @@ export class Namespace {
     return object;
   }
 
-  // a share on the nas: a PersistentVolume and its claim (mount it with `{ pvc: { name } }`)
-  nasVolume(name: string): this {
+  // a share on the nas: a PersistentVolume and its claim. mount it with
+  // `{ pvc: <what this returns> }`
+  nasVolume(name: string): PvcRef {
     nasVolume(name).forEach((object) => this.app.track(object, this.name));
-    return this;
+    return { name };
   }
 
   // backs up a PVC, by name, to backblaze with the credentials in volsync's section of the `apps`

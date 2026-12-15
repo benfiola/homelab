@@ -83,15 +83,17 @@ export const app: AppFunction = async (h) => {
           {
             name: "register-runners",
             image: serverRootlessImage,
-            command: [
-              "sh",
-              "/scripts/register-runners.sh",
-              ...runners.map(
-                (runner) =>
-                  `${runner}:${runnerSecretsPath}/${runnerSecret(runner)}`,
-              ),
-            ],
+            command: ["sh", "/scripts/register-runners.sh"],
             env: [
+              {
+                name: "RUNNERS",
+                value: runners
+                  .map(
+                    (runner) =>
+                      `${runner}:${runnerSecretsPath}/${runnerSecret(runner)}`,
+                  )
+                  .join("\n"),
+              },
               { name: "GITEA_APP_INI", value: "/data/gitea/conf/app.ini" },
               { name: "GITEA_CUSTOM", value: "/data/gitea" },
               { name: "GITEA_WORK_DIR", value: "/data" },

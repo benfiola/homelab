@@ -7,6 +7,9 @@ export interface SecurityContextOptions {
   gid?: number;
   uid?: number;
   caps?: string[];
+  // a privileged container: it can do anything on its node, so only where the pod is kept away
+  // from the node (a vm runtime, see runtimeClassName)
+  privileged?: boolean;
 }
 
 // restricted security contexts: non-root, no privilege escalation, no capabilities
@@ -15,6 +18,7 @@ export const securityContext = (opts: SecurityContextOptions = {}) => {
   const uid = opts.uid ?? 65534;
   const caps = opts.caps ?? [];
   const runAsNonRoot = uid !== 0;
+  const privileged = opts.privileged ?? false;
 
   return {
     pod: {
@@ -25,7 +29,8 @@ export const securityContext = (opts: SecurityContextOptions = {}) => {
       seccompProfile: { type: "RuntimeDefault" },
     },
     container: {
-      allowPrivilegeEscalation: false,
+      ...(privileged && { privileged }),
+      allowPrivilegeEscalation: privileged,
       capabilities: { drop: ["ALL"], add: caps },
       runAsNonRoot,
       runAsUser: uid,
@@ -60,12 +65,32 @@ export type Env = Record<
 
 type VolumeItem = { key: string; path?: string };
 
+// a PVC a workload or namespace creates. `block` makes it a raw block device, which a container
+// takes through `volumeDevices` rather than `volumeMounts` (kata passes it to the vm as a disk of
+// its own, which virtiofs cannot match)
+export interface PvcOptions {
+  size: string;
+  storageClass: string;
+  block?: boolean;
+}
+
+// a PVC made with the pod and deleted with it: the same, with the storage class optional
+export type EphemeralOptions = Omit<PvcOptions, "storageClass"> & {
+  storageClass?: string;
+};
+
+// a PVC that exists, by name (what `Namespace.pvc` returns). `block` says it is a block device
+export interface PvcRef {
+  name: string;
+  block?: boolean;
+}
+
 export type Volume =
-  | { pvc: { size: string; storageClass: string } | { name: string } }
+  | { pvc: PvcOptions | PvcRef }
   | { configMap: string; items?: VolumeItem[]; defaultMode?: number }
   | { secret: string; items?: VolumeItem[]; defaultMode?: number }
   | { memory: { sizeLimit?: string } }
-  | { ephemeral: { size: string } }
+  | { ephemeral: EphemeralOptions }
   | { hostPath: { path: string; type?: string } };
 
 export type Volumes = Record<string, Volume>;
@@ -123,6 +148,8 @@ export interface ContainerOptions {
     limits?: Record<string, string>;
   };
   volumeMounts?: Record<string, VolumeMount>;
+  // block volumes, each to the path of its device in the container
+  volumeDevices?: Record<string, string>;
   securityContext?: SecurityContextOptions;
   readiness?: Probe;
   liveness?: Probe;
@@ -210,10 +237,12 @@ const probe = (config: Probe | undefined) => {
   return Object.keys(result).length > 0 ? result : undefined;
 };
 
-const isClaimTemplate = (
-  v: Volume,
-): v is { pvc: { size: string; storageClass: string } } =>
+const isClaimTemplate = (v: Volume): v is { pvc: PvcOptions } =>
   "pvc" in v && "size" in v.pvc;
+
+const isBlock = (v: Volume): boolean =>
+  ("pvc" in v && v.pvc.block === true) ||
+  ("ephemeral" in v && v.ephemeral.block === true);
 
 const items = (list: VolumeItem[] | undefined) =>
   list?.map((i) => ({ key: i.key, path: i.path ?? i.key }));
@@ -255,7 +284,8 @@ const inlineVolume = (name: string, v: Volume): Obj => {
         volumeClaimTemplate: {
           spec: {
             accessModes: ["ReadWriteOnce"],
-            storageClassName: "standard",
+            ...(v.ephemeral.block && { volumeMode: "Block" }),
+            storageClassName: v.ephemeral.storageClass ?? "standard",
             resources: { requests: { storage: v.ephemeral.size } },
           },
         },
@@ -272,6 +302,8 @@ export interface WorkloadOptions {
   volumes?: Volumes;
   hostNetwork?: boolean;
   nodeSelector?: Record<string, string>;
+  // the RuntimeClass to run the pods in, e.g. "kata" for a vm of their own
+  runtimeClassName?: string;
   securityContext?: SecurityContextOptions;
   podAnnotations?: Record<string, string>;
   dnsConfig?: { ndots?: number };
@@ -309,6 +341,7 @@ export class Workload {
   readonly name: string;
   private readonly containerSecurityContext?: SecurityContextOptions;
   private readonly volumeNames: Set<string>;
+  private readonly blockVolumes = new Set<string>();
   private readonly sink?: (object: Obj) => void;
   private readonly obj: Obj;
 
@@ -347,22 +380,23 @@ export class Workload {
     }
     this.containerSecurityContext = opts.securityContext;
     this.volumeNames = new Set(Object.keys(opts.volumes ?? {}));
+    for (const [volume, v] of Object.entries(opts.volumes ?? {})) {
+      if (isBlock(v)) this.blockVolumes.add(volume);
+    }
 
     const volumes = Object.entries(opts.volumes ?? {})
       .filter(([, v]) => !isClaimTemplate(v))
       .map(([n, v]) => inlineVolume(n, v));
 
     const claimTemplates = Object.entries(opts.volumes ?? {})
-      .filter(
-        (
-          entry,
-        ): entry is [string, { pvc: { size: string; storageClass: string } }] =>
-          isClaimTemplate(entry[1]),
+      .filter((entry): entry is [string, { pvc: PvcOptions }] =>
+        isClaimTemplate(entry[1]),
       )
       .map(([name, { pvc }]) => ({
         metadata: { name },
         spec: {
           accessModes: ["ReadWriteOnce"],
+          ...(pvc.block && { volumeMode: "Block" }),
           resources: { requests: { storage: pvc.size } },
           storageClassName: pvc.storageClass,
         },
@@ -373,6 +407,7 @@ export class Workload {
     const podSpec = {
       hostNetwork: opts.hostNetwork,
       nodeSelector: opts.nodeSelector,
+      runtimeClassName: opts.runtimeClassName,
       securityContext: sec.pod,
       dnsConfig: opts.dnsConfig?.ndots
         ? { options: [{ name: "ndots", value: String(opts.dnsConfig.ndots) }] }
@@ -439,6 +474,28 @@ export class Workload {
       ...this.containerSecurityContext,
       ...opts.securityContext,
     });
+    const where = (volume: string) => `container ${name}, volume ${volume}`;
+    for (const volume of Object.keys(opts.volumeMounts ?? {})) {
+      if (this.blockVolumes.has(volume)) {
+        throw new Error(
+          `${where(volume)}: a block volume is a device, not a mount: list it in volumeDevices`,
+        );
+      }
+    }
+    for (const [volume, devicePath] of Object.entries(
+      opts.volumeDevices ?? {},
+    )) {
+      if (!this.blockVolumes.has(volume)) {
+        throw new Error(
+          `${where(volume)}: volumeDevices takes block volumes only ({ pvc: { ..., block: true } })`,
+        );
+      }
+      if (!devicePath.startsWith("/")) {
+        throw new Error(
+          `${where(volume)}: the device path '${devicePath}' must be absolute (a path in the container)`,
+        );
+      }
+    }
     return {
       name,
       image: opts.image,
@@ -453,6 +510,12 @@ export class Workload {
         Object.entries(opts.volumeMounts).flatMap(([volume, mount]) =>
           volumeMounts(name, volume, mount),
         ),
+      volumeDevices:
+        opts.volumeDevices &&
+        Object.entries(opts.volumeDevices).map(([volume, devicePath]) => ({
+          name: volume,
+          devicePath,
+        })),
       readinessProbe: probe(opts.readiness),
       livenessProbe: probe(opts.liveness),
       startupProbe: probe(opts.startup),
@@ -496,6 +559,7 @@ export class Workload {
     }
     (this.podSpec.volumes ??= []).push(inlineVolume(name, volume));
     this.volumeNames.add(name);
+    if (isBlock(volume)) this.blockVolumes.add(name);
     return this;
   }
 

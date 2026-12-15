@@ -1,3 +1,5 @@
 #!/bin/sh
-set -e
-cp /config-map/* /config/
+set -eu
+: "${SOURCE_DIR:?}" "${TARGET_DIR:?}"
+
+cp "${SOURCE_DIR}"/* "${TARGET_DIR}/"
