@@ -9,6 +9,7 @@ export const app: AppFunction = async (h) => {
   const host = "git.fiola.dev";
   const database = "forgejo-db";
   const runners = ["runner"];
+  const users = ["bot"];
 
   const ns = h.namespace();
 
@@ -54,6 +55,14 @@ export const app: AppFunction = async (h) => {
   });
   const runnerSecrets = ns.secrets("runner-secrets", runnerSecretNames);
 
+  const userSecret = (user: string) => `${user}-password`;
+  const userSecretNames = users.map((user) => {
+    const secret = userSecret(user);
+    h.stringSecret(secret);
+    return secret;
+  });
+  const userSecrets = ns.secrets("user-secrets", userSecretNames);
+
   const security = h.securityContext({ uid: 1000, gid: 1000 });
 
   const databaseSecret = `${database}-app`;
@@ -63,10 +72,8 @@ export const app: AppFunction = async (h) => {
   });
 
   const runnerSecretsPath = "/runner-secrets";
-  const scripts = ns.configMap(
-    "forgejo-scripts",
-    h.files("register-runners.sh"),
-  );
+  const userSecretsPath = "/user-secrets";
+  const scripts = ns.configMap("forgejo-scripts", h.files("sync.sh"));
 
   const server = { image: "code.forgejo.org/forgejo/forgejo:17.0.3" };
   const serverRootlessImage = `${server.image}-rootless`;
@@ -81,9 +88,9 @@ export const app: AppFunction = async (h) => {
         },
         extraContainers: [
           {
-            name: "register-runners",
+            name: "sync",
             image: serverRootlessImage,
-            command: ["sh", "/scripts/register-runners.sh"],
+            command: ["sh", "/scripts/sync.sh"],
             env: [
               {
                 name: "RUNNERS",
@@ -91,6 +98,15 @@ export const app: AppFunction = async (h) => {
                   .map(
                     (runner) =>
                       `${runner}:${runnerSecretsPath}/${runnerSecret(runner)}`,
+                  )
+                  .join("\n"),
+              },
+              {
+                name: "USERS",
+                value: users
+                  .map(
+                    (user) =>
+                      `${user}:${user}@fiola.dev:${userSecretsPath}/${userSecret(user)}`,
                   )
                   .join("\n"),
               },
@@ -104,6 +120,7 @@ export const app: AppFunction = async (h) => {
               { name: "data", mountPath: "/data" },
               { name: "temp", mountPath: "/tmp" },
               { name: "runner-secrets", mountPath: runnerSecretsPath },
+              { name: "user-secrets", mountPath: userSecretsPath },
               { name: "scripts", mountPath: "/scripts" },
             ],
           },
@@ -113,6 +130,7 @@ export const app: AppFunction = async (h) => {
             name: "runner-secrets",
             secret: { secretName: runnerSecrets.name },
           },
+          { name: "user-secrets", secret: { secretName: userSecrets.name } },
           { name: "scripts", configMap: { name: scripts.metadata.name } },
         ],
         containerSecurityContext: security.container,
