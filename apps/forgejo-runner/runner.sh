@@ -11,7 +11,7 @@ cat > "${CONFIG_FILE}" <<EOF
 runner:
   capacity: 1
   labels:
-    - ubuntu-latest:docker://node:22-bookworm
+    - ubuntu-latest:docker://ghcr.io/benfiola/homelab-images/runner:1.0.0
 server:
   connections:
     forgejo:

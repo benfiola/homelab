@@ -1,0 +1,61 @@
+name: publish
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  MANIFESTS_REPOSITORY: homelab/manifests
+  MANIFESTS_BRANCH: main
+  MANIFESTS_FOLDER: apps
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: "${{github.workflow}}"
+    defaults:
+      run:
+        # every step runs in the dev shell, wherever it runs (the path is absolute for steps that
+        # change directory)
+        shell: nix develop ${{github.workspace}} --command bash -euo pipefail {0}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: install nix
+        uses: https://github.com/cachix/install-nix-action@v32
+      - name: install project
+        run: just install
+      - name: check
+        run: just check
+      - name: build manifests
+        run: just build --out out
+      - name: checkout manifests
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          repository: ${{env.MANIFESTS_REPOSITORY}}
+          ref: ${{env.MANIFESTS_BRANCH}}
+          path: manifests
+          token: ${{secrets.MANIFESTS_GIT_TOKEN}}
+      - name: replace manifests
+        run: |
+          rm -rf "manifests/${MANIFESTS_FOLDER:?}"
+          cp -R out/apps "manifests/${MANIFESTS_FOLDER}"
+      - name: commit manifests
+        working-directory: manifests
+        env:
+          MESSAGE: ${{github.event.head_commit.message}}
+        run: |
+          git config user.name forgejo-actions
+          git config user.email forgejo-actions@git.fiola.dev
+          git add -A -- "${MANIFESTS_FOLDER:?}"
+          if git diff --cached --quiet; then
+            echo "manifests are unchanged"
+            exit 0
+          fi
+          git commit -m "${MESSAGE}"
+          git push origin "HEAD:${MANIFESTS_BRANCH}"
