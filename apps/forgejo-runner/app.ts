@@ -11,7 +11,7 @@ export const app: AppFunction = (h) => {
   const forgejoHost = "git.fiola.dev";
   const capacity = 4;
   const nixVolume = "nix";
-  const server = "http://forgejo-http.forgejo.svc:3000/";
+  const server = `https://${forgejoHost}/`;
   const runnerContainer = { image: "data.forgejo.org/forgejo/runner:13.3.0" };
   const dindContainer = { image: "docker.io/docker:29.10.2-dind" };
   const paths = {
@@ -99,7 +99,6 @@ export const app: AppFunction = (h) => {
 export const network: NetworkFunction = (n) => {
   const runner = n.subject("forgejo-runner", pod("runner", "forgejo-runner"));
 
-  runner.to(n.ref("forgejo"), tcp(3000));
   runner.to(n.ref("gateway-forgejo"), tcp(10022, 10443));
   runner.to(cidrs("0.0.0.0/0"), tcp(80, 443));
 };

@@ -8,7 +8,6 @@ on:
 env:
   RENOVATE_PLATFORM: forgejo
   RENOVATE_ENDPOINT: ${{github.server_url}}
-  RENOVATE_GIT_URL: endpoint
   RENOVATE_REPOSITORIES: ${{github.repository}}
   RENOVATE_TOKEN: ${{secrets.RENOVATE_FORGEJO_TOKEN}}
   RENOVATE_GITHUB_COM_TOKEN: ${{secrets.RENOVATE_GITHUB_TOKEN}}
