@@ -7,19 +7,28 @@ set -f
 IFS='
 '
 
-# creates the user, or - if it exists already - resets its password
 sync_user() {
   name="$1"
   email="$2"
   password="$3"
 
-  if forgejo admin user create \
+  if output="$(forgejo admin user create \
     --username "${name}" \
     --email "${email}" \
     --password "${password}" \
-    --must-change-password=false; then
+    --must-change-password=false 2>&1)"; then
+    echo "${output}"
     return
   fi
+
+  # a user that exists already is expected: anything else is a real failure
+  case "${output}" in
+  *"user already exists"*) ;;
+  *)
+    echo "${output}" >&2
+    return 1
+    ;;
+  esac
 
   forgejo admin user change-password \
     --username "${name}" \
@@ -31,10 +40,11 @@ sync_user() {
 for runner in ${RUNNERS}; do
   name="${runner%%:*}"
   file="${runner#*:}"
-  until forgejo forgejo-cli actions register --name "${name}" --secret-file "${file}"; do
+  until forgejo forgejo-cli actions register --name "${name}" --secret-file "${file}" > /dev/null; do
     echo "registering ${name} failed: trying again"
     sleep 10
   done
+  echo "runner '${name}' has been successfully registered!"
 done
 
 # sync users
