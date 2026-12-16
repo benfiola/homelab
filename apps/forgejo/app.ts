@@ -171,7 +171,7 @@ export const app: AppFunction = async (h) => {
               DOMAIN: host,
               ROOT_URL: `https://${host}/`,
             },
-            service: { DISABLE_REGISTRATION: true },
+            service: { DISABLE_REGISTRATION: true, ENABLE_NOTIFY_MAIL: true },
             session: { PROVIDER: "db" },
           },
         },
