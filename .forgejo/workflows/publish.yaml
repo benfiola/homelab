@@ -38,7 +38,7 @@ jobs:
           repository: ${{env.MANIFESTS_REPOSITORY}}
           ref: ${{env.MANIFESTS_BRANCH}}
           path: manifests
-          token: ${{secrets.MANIFESTS_FORGEJO_TOKEN}}
+          token: ${{secrets.PUBLISH_FORGEJO_TOKEN}}
       - name: replace manifests
         run: |
           rm -rf "manifests/${MANIFESTS_FOLDER:?}"
