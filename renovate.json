@@ -8,6 +8,7 @@
   "dependencyDashboard": true,
   "dependencyDashboardApproval": false,
   "ignoreUnstable": true,
+  "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "prBodyNotes": [
