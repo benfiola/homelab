@@ -40,7 +40,7 @@ sync_user() {
 for runner in ${RUNNERS}; do
   name="${runner%%:*}"
   file="${runner#*:}"
-  until forgejo forgejo-cli actions register --name "${name}" --secret-file "${file}" > /dev/null; do
+  until forgejo forgejo-cli actions register --keep-labels --name "${name}" --secret-file "${file}" > /dev/null; do
     echo "registering ${name} failed: trying again"
     sleep 10
   done
