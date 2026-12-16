@@ -46,4 +46,11 @@ describe("toYaml", () => {
     ]);
     assert.equal(text.split("---\n").length, 2);
   });
+
+  test("quotes strings that yaml 1.1 (helm, kubernetes) reads as booleans", () => {
+    const text = toYaml([{ a: "yes", b: "Off", c: true }]);
+    assert.match(text, /a: "yes"/);
+    assert.match(text, /b: "Off"/);
+    assert.match(text, /c: true/);
+  });
 });

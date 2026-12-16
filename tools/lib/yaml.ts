@@ -19,6 +19,10 @@ export const parseDocuments = (text: string): Obj[] =>
 export const toYaml = (docs: Obj[]): string =>
   docs
     .map((doc) =>
-      stringify(doc, { lineWidth: 0, aliasDuplicateObjects: false }),
+      stringify(doc, {
+        lineWidth: 0,
+        aliasDuplicateObjects: false,
+        version: "1.1",
+      }),
     )
     .join("---\n");
