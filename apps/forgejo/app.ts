@@ -106,7 +106,7 @@ export const app: AppFunction = async (h) => {
                 value: users
                   .map(
                     (user) =>
-                      `${user}:${user}@fiola.dev:${userSecretsPath}/${userSecret(user)}`,
+                      `${user}:${user}@${host}:${userSecretsPath}/${userSecret(user)}`,
                   )
                   .join("\n"),
               },
