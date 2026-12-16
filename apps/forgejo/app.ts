@@ -10,7 +10,11 @@ export const app: AppFunction = async (h) => {
   const host = "git.fiola.dev";
   const database = "forgejo-db";
   const runners = ["runner"];
-  const users = ["homelab-publish", "renovate"];
+  const users = [
+    "homelab-config-publish",
+    "homelab-images-publish",
+    "renovate",
+  ];
 
   const ns = h.namespace();
 
