@@ -9,7 +9,7 @@ export const app: AppFunction = async (h) => {
   const host = "git.fiola.dev";
   const database = "forgejo-db";
   const runners = ["runner"];
-  const users = ["bot"];
+  const users = ["bot", "renovate"];
 
   const ns = h.namespace();
 
