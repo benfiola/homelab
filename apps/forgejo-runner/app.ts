@@ -9,6 +9,8 @@ import {
 export const app: AppFunction = (h) => {
   const runners = ["runner"];
   const forgejoHost = "git.fiola.dev";
+  const capacity = 4;
+  const nixVolume = "nix";
   const server = "http://forgejo-http.forgejo.svc:3000/";
   const runnerContainer = { image: "data.forgejo.org/forgejo/runner:13.3.0" };
   const dindContainer = { image: "docker.io/docker:29.10.2-dind" };
@@ -62,6 +64,8 @@ export const app: AppFunction = (h) => {
           SECRET_FILE: `${paths.secrets}/${runnerSecret(runner)}`,
           SERVER_URL: server,
           CONFIG_FILE: `${paths.data}/config.yml`,
+          CAPACITY: String(capacity),
+          NIX_VOLUME: nixVolume,
           DOCKER_HOST: "tcp://localhost:2376",
           DOCKER_TLS_VERIFY: "1",
           DOCKER_CERT_PATH: "/certs/client",
@@ -82,8 +86,8 @@ export const app: AppFunction = (h) => {
         cmd: ["sh", "/scripts/docker.sh"],
         env: { DEVICE: paths.dockerDevice, DOCKER_TLS_CERTDIR: "/certs" },
         resources: {
-          requests: { cpu: "500m", memory: "2Gi" },
-          limits: { cpu: "3", memory: "8Gi" },
+          requests: { cpu: "2", memory: "4Gi" },
+          limits: { cpu: "6", memory: "16Gi" },
         },
         securityContext: { uid: 0, gid: 0, privileged: true },
         volumeMounts: { certs: "/certs", scripts: "/scripts" },

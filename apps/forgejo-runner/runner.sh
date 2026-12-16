@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}"
+: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}" "${CAPACITY:?}" "${NIX_VOLUME:?}"
 
 secret="$(cat "${SECRET_FILE}")"
 uuid="$(printf %.16s "${secret}" | od -An -tx1 | tr -d ' \n' |
@@ -9,7 +9,7 @@ uuid="$(printf %.16s "${secret}" | od -An -tx1 | tr -d ' \n' |
 
 cat > "${CONFIG_FILE}" <<EOF
 runner:
-  capacity: 1
+  capacity: ${CAPACITY}
   labels:
     - ubuntu-latest:docker://ghcr.io/benfiola/homelab-images/runner:1.0.0
 server:
@@ -24,9 +24,10 @@ container:
     DOCKER_HOST: tcp://localhost:2376
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: /certs/client
-  options: -v /certs/client:/certs/client
+  options: -v /certs/client:/certs/client -v ${NIX_VOLUME}:/nix
   valid_volumes:
     - /certs/client
+    - ${NIX_VOLUME}
 EOF
 
 until nc -z localhost 2376; do
