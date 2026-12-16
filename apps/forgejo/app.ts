@@ -1,5 +1,6 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
+  gateway,
   pod,
   tcp,
   type NetworkFunction,
@@ -180,16 +181,24 @@ export const app: AppFunction = async (h) => {
 
   chart.find("Deployment", "forgejo").vpa();
 
-  ns.httpRoute("personal", host).match(
-    chart.find("Service", "forgejo-http"),
-    3000,
-    { timeout: "0s" },
-  );
+  const internal = ns.internalGateway();
+
+  const http = chart.find("Service", "forgejo-http");
+  ns.httpRoute(internal, host).match(http, 3000, { timeout: "0s" });
+  ns.httpRoute("personal", host).match(http, 3000, { timeout: "0s" });
+
+  ns.tcpRoute(internal, host, 22, chart.find("Service", "forgejo-ssh"), 22);
   ns.tcpRoute("personal", host, 22, chart.find("Service", "forgejo-ssh"), 22);
 };
 
 export const network: NetworkFunction = (n) => {
   const forgejo = n.subject("forgejo", pod("forgejo", "forgejo"));
+  const internal = n.subject(
+    "gateway-forgejo",
+    gateway({ name: "forgejo", namespace: "forgejo" }),
+  );
+
+  internal.to(forgejo, tcp(2222, 3000));
 
   forgejo.to(n.ref("postgresql"), tcp(5432));
   forgejo.to(n.ref("postfix"), tcp(587));

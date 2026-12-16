@@ -12,6 +12,7 @@ import { Command } from "commander";
 import { App } from "./lib/app.ts";
 import { crdsApp, listApps } from "./lib/apps.ts";
 import { exit, run } from "./lib/cli.ts";
+import { checkGatewayAddresses } from "./lib/k8s/gateway.ts";
 import { esoNamespace, mergeGenerated } from "./lib/k8s/secrets.ts";
 import { canonical } from "./lib/object.ts";
 import { toYaml } from "./lib/yaml.ts";
@@ -133,6 +134,8 @@ export const build = async (opts: BuildOpts): Promise<BuildResult> => {
       crds.set(crd.metadata.name, crd);
     }
   }
+
+  checkGatewayAddresses([...outputs.values()].flatMap((output) => output.rest));
 
   // the Secret merging what apps generate needs them all
   outputs

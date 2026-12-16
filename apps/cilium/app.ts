@@ -1,5 +1,9 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
+  internalGatewayLabel,
+  internalGatewayRange,
+} from "../../tools/lib/k8s/gateway.ts";
+import {
   dashboard,
   dashboardConfigMaps,
   nodeInstance,
@@ -202,11 +206,6 @@ export const app: AppFunction = async (h) => {
           cleanCiliumState: ["NET_ADMIN", "SYS_ADMIN", "SYS_RESOURCE"],
         },
       },
-      // these chart defaults are null; helm 4 drops a null key instead of rendering it empty like helm 3
-      // did. set explicitly so the config checksum matches what's deployed; remove deliberately for leaner defaults.
-      debug: { verbose: "" },
-      nodePort: { addresses: [] },
-      policyCIDRMatchMode: [],
     },
   });
 
@@ -281,12 +280,29 @@ export const app: AppFunction = async (h) => {
       name: "default",
     },
     spec: {
+      serviceSelector: {
+        matchExpressions: [
+          { key: internalGatewayLabel, operator: "DoesNotExist" },
+        ],
+      },
       blocks: [
         {
           start: "192.168.33.2",
           stop: "192.168.33.254",
         },
       ],
+    },
+  });
+
+  ns.add({
+    apiVersion: "cilium.io/v2",
+    kind: "CiliumLoadBalancerIPPool",
+    metadata: {
+      name: "internal-gateways",
+    },
+    spec: {
+      serviceSelector: { matchLabels: { [internalGatewayLabel]: "true" } },
+      blocks: [internalGatewayRange],
     },
   });
 
@@ -306,7 +322,7 @@ export const app: AppFunction = async (h) => {
           selector: {
             matchExpressions: [
               {
-                key: "homelab/does-not-exist",
+                key: internalGatewayLabel,
                 operator: "DoesNotExist",
               },
             ],

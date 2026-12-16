@@ -1,5 +1,5 @@
 import { canonical } from "../object.ts";
-import type { Gateway } from "./routes.ts";
+import type { GatewayRef } from "./gateway.ts";
 
 type Obj = Record<string, any>;
 
@@ -43,10 +43,12 @@ const selectors = {
     category: "object" as const,
     names,
   }),
-  gateway: (name: Gateway) => ({
+  // only an internal gateway has a namespace of its own
+  gateway: (gateway: GatewayRef) => ({
     type: "gateway" as const,
     category: "subject" as const,
-    name,
+    name: typeof gateway === "string" ? gateway : gateway.name,
+    namespace: typeof gateway === "string" ? undefined : gateway.namespace,
   }),
   health: () => ({ type: "health" as const, category: "subject" as const }),
   host: (...hostnames: string[]) => ({
@@ -179,6 +181,10 @@ const endpointSelector = (selector: Selector): Obj | undefined => {
       return {
         matchLabels: {
           "k8s:gateway.envoyproxy.io/owning-gateway-name": selector.name,
+          ...(selector.namespace && {
+            "k8s:gateway.envoyproxy.io/owning-gateway-namespace":
+              selector.namespace,
+          }),
           "k8s:io.kubernetes.pod.namespace": "envoy-gateway",
         },
       };

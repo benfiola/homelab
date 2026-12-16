@@ -237,6 +237,21 @@ describe("the rules", () => {
     });
   });
 
+  test("an internal gateway selects by its namespace as well", () => {
+    const registry = new PolicyRegistry();
+    const n = registry.network("x");
+    const c = n.subject("c", component("controller", "ns"));
+    const g = n.subject("g", gateway({ name: "app", namespace: "app" }));
+    g.to(c, tcp(1));
+    assert.deepEqual(policies(registry).g.spec.endpointSelector, {
+      matchLabels: {
+        "k8s:gateway.envoyproxy.io/owning-gateway-name": "app",
+        "k8s:gateway.envoyproxy.io/owning-gateway-namespace": "app",
+        "k8s:io.kubernetes.pod.namespace": "envoy-gateway",
+      },
+    });
+  });
+
   test("a pod in any namespace selects by name alone", () => {
     const registry = new PolicyRegistry();
     registry

@@ -166,6 +166,16 @@ describe("privileged and runtimeClassName", () => {
   });
 });
 
+describe("hostAliases", () => {
+  test("a workload resolves the names it is given, and none unless asked", () => {
+    const spec = (opts = {}) =>
+      new Workload("Deployment", "x", opts).objects()[0].spec.template.spec;
+    const alias = { ip: "192.168.35.9", hostnames: ["a.example.test"] };
+    assert.deepEqual(spec({ hostAliases: [alias] }).hostAliases, [alias]);
+    assert.equal("hostAliases" in spec(), false);
+  });
+});
+
 describe("Workload", () => {
   const claim = { pvc: { size: "1Gi", storageClass: "fast" } };
 

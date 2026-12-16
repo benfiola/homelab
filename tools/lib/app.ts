@@ -20,11 +20,14 @@ import type { NetworkFunction } from "./k8s/network-policy.ts";
 import {
   GrpcRoute,
   HttpRoute,
+  internalGateway,
+  internalGatewayIp,
   tcpRoute,
   udpRoute,
-  type Gateway,
+  type GatewayRef,
+  type InternalGateway,
   type Target as RouteTarget,
-} from "./k8s/routes.ts";
+} from "./k8s/gateway.ts";
 import {
   appSecrets,
   appTemplatedSecrets,
@@ -121,6 +124,11 @@ export class App {
   // the app's `export const network`, if any
   networkFunction(app: string): Promise<NetworkFunction | undefined> {
     return networkFunction(dirname(this.dir), app);
+  }
+
+  // a hostAliases entry for the internal gateway of `app`
+  internalHost(app: string, ...hostnames: string[]) {
+    return { ip: internalGatewayIp(app), hostnames };
   }
 
   readonly images = images;
@@ -291,6 +299,7 @@ export class App {
 export class Namespace {
   readonly name: string;
   private readonly app: App;
+  private gateway?: InternalGateway;
 
   constructor(app: App, name: string) {
     this.app = app;
@@ -389,15 +398,25 @@ export class Namespace {
     return opts.block ? { name, block: true } : { name };
   }
 
+  // for the routes below; one to a namespace
+  internalGateway(): InternalGateway {
+    if (this.gateway) {
+      throw new Error(`${this.name} already has an internal gateway`);
+    }
+    this.gateway = { name: this.name, namespace: this.name };
+    this.app.track(internalGateway(this.gateway), this.name);
+    return this.gateway;
+  }
+
   // an https route (with its listener); add where it sends traffic with `.match()`
-  httpRoute(gateway: Gateway, hostname: string) {
+  httpRoute(gateway: GatewayRef, hostname: string) {
     const route = new HttpRoute(gateway, hostname);
     this.app.track(route, this.name);
     return route;
   }
 
   grpcRoute(
-    gateway: Gateway,
+    gateway: GatewayRef,
     hostname: string,
     opts: { timeout?: string } = {},
   ) {
@@ -407,7 +426,7 @@ export class Namespace {
   }
 
   tcpRoute(
-    gateway: Gateway,
+    gateway: GatewayRef,
     hostname: string,
     fromPort: number,
     to: RouteTarget,
@@ -420,7 +439,7 @@ export class Namespace {
   }
 
   udpRoute(
-    gateway: Gateway,
+    gateway: GatewayRef,
     hostname: string,
     fromPort: number,
     to: RouteTarget,

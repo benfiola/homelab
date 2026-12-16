@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { GrpcRoute, HttpRoute, tcpRoute, udpRoute } from "./routes.ts";
+import {
+  checkGatewayAddresses,
+  GrpcRoute,
+  HttpRoute,
+  internalGateway,
+  internalGatewayIp,
+  internalGatewayLabel,
+  tcpRoute,
+  udpRoute,
+} from "./gateway.ts";
 
 describe("GrpcRoute", () => {
   const rules = (...matches: Parameters<GrpcRoute["match"]>[2][]) => {
@@ -78,6 +87,53 @@ describe("HttpRoute", () => {
   });
 });
 
+describe("routes on an internal gateway", () => {
+  const gateway = { name: "app", namespace: "app" };
+  const to = { kind: "Service", name: "svc" };
+
+  test("attach to the gateway in its own namespace, and are published nowhere", () => {
+    const [listeners, route] = new HttpRoute(gateway, "app.example.test")
+      .match(to, 80)
+      .objects();
+    assert.equal(listeners.spec.parentRef.name, "app");
+    assert.equal(listeners.spec.parentRef.namespace, "app");
+    assert.deepEqual(route.metadata.annotations, {});
+    assert.deepEqual(route.spec.hostnames, ["app.example.test"]);
+  });
+
+  test("are named apart from the route of a vlan gateway for the same hostname", () => {
+    const names = (g: any) => {
+      const [listeners, route] = new HttpRoute(g, "app.example.test")
+        .match(to, 80)
+        .objects();
+      return [
+        listeners.metadata.name,
+        listeners.spec.listeners[0].tls.certificateRefs[0].name,
+        route.metadata.name,
+      ];
+    };
+    const [a, b, c] = names("family");
+    const [x, y, z] = names(gateway);
+    assert.notEqual(a, x);
+    assert.notEqual(b, y);
+    assert.notEqual(c, z);
+    assert.deepEqual(
+      [x, y, z],
+      [
+        "app.example.test.internal",
+        "app-example-test-internal-tls",
+        "app-example-test-internal",
+      ],
+    );
+  });
+
+  test("ports are named apart too", () => {
+    const [tcpListeners, tcp] = tcpRoute(gateway, "h.example.test", 22, to, 22);
+    assert.equal(tcpListeners.metadata.name, "h.example.test-tcp-22.internal");
+    assert.equal(tcp.metadata.name, "h-example-test-22-internal");
+  });
+});
+
 describe("GrpcRoute timeouts", () => {
   test("a timeout adds a backend traffic policy, and none adds nothing", () => {
     const kinds = (timeout?: string) =>
@@ -138,5 +194,74 @@ describe("tcpRoute and udpRoute", () => {
       { kind: "Service", name: "svc", port: 2222 },
     ]);
     assert.equal(udp.spec.rules[0].backendRefs[0].port, 5353);
+  });
+});
+
+describe("internalGatewayIp", () => {
+  test("is the same for a name every time, within the pool", () => {
+    for (const name of ["forgejo", "home-assistant", "a", "b", "c"]) {
+      const ip = internalGatewayIp(name);
+      assert.equal(ip, internalGatewayIp(name));
+      assert.match(ip, /^192\.168\.35\.\d+$/);
+      const host = Number(ip.split(".")[3]);
+      assert.ok(host >= 2 && host <= 254, `${ip} is outside 2-254`);
+    }
+  });
+
+  test("differs between names that don't hash alike", () => {
+    assert.notEqual(internalGatewayIp("forgejo"), internalGatewayIp("grafana"));
+  });
+});
+
+describe("internalGateway", () => {
+  const gateway = internalGateway({ name: "app", namespace: "app" });
+
+  test("asks for its address, and is labelled for the pool and the advertisement", () => {
+    assert.equal(
+      gateway.spec.infrastructure.annotations["lbipam.cilium.io/ips"],
+      internalGatewayIp("app"),
+    );
+    assert.equal(
+      gateway.spec.infrastructure.labels[internalGatewayLabel],
+      "true",
+    );
+  });
+
+  test("takes listeners only from its own namespace, and admits no route of its own", () => {
+    assert.equal(gateway.spec.allowedListeners.namespaces.from, "Same");
+    assert.equal(
+      gateway.spec.listeners[0].allowedRoutes.namespaces.from,
+      "Selector",
+    );
+  });
+});
+
+describe("checkGatewayAddresses", () => {
+  const gateway = (name: string, ip?: string) => ({
+    kind: "Gateway",
+    metadata: { name, namespace: name },
+    spec: {
+      infrastructure: ip ? { annotations: { "lbipam.cilium.io/ips": ip } } : {},
+    },
+  });
+
+  test("accepts distinct addresses, and gateways that ask for none", () => {
+    checkGatewayAddresses([
+      gateway("a", "192.168.35.2"),
+      gateway("b", "192.168.35.3"),
+      gateway("c"),
+      { kind: "Service", metadata: { name: "x" } },
+    ]);
+  });
+
+  test("names the two gateways that share an address", () => {
+    assert.throws(
+      () =>
+        checkGatewayAddresses([
+          gateway("a", "192.168.35.2"),
+          gateway("b", "192.168.35.2"),
+        ]),
+      /a\/a and b\/b both have the address 192\.168\.35\.2/,
+    );
   });
 });

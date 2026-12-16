@@ -307,6 +307,8 @@ export interface WorkloadOptions {
   securityContext?: SecurityContextOptions;
   podAnnotations?: Record<string, string>;
   dnsConfig?: { ndots?: number };
+  // written to the pod's /etc/hosts
+  hostAliases?: { ip: string; hostnames: string[] }[];
   // deployments only
   replicas?: number;
 }
@@ -409,6 +411,7 @@ export class Workload {
       nodeSelector: opts.nodeSelector,
       runtimeClassName: opts.runtimeClassName,
       securityContext: sec.pod,
+      hostAliases: opts.hostAliases,
       dnsConfig: opts.dnsConfig?.ndots
         ? { options: [{ name: "ndots", value: String(opts.dnsConfig.ndots) }] }
         : undefined,

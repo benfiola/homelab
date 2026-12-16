@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { compact } from "../object.ts";
 
 type Obj = Record<string, any>;
@@ -11,6 +12,89 @@ export const gateways = [
   "friends",
 ] as const;
 export type Gateway = (typeof gateways)[number];
+
+// facilitates split-horizon dns for internal cluster traffic where needed
+export interface InternalGateway {
+  readonly name: string;
+  readonly namespace: string;
+}
+
+export type GatewayRef = Gateway | InternalGateway;
+
+const parentOf = (gateway: GatewayRef) =>
+  typeof gateway === "string"
+    ? { name: gateway, namespace: "gateway" }
+    : { name: gateway.name, namespace: gateway.namespace };
+
+export const internalGatewayLabel = "homelab.benfiola.com/internal-gateway";
+
+const addressAnnotation = "lbipam.cilium.io/ips";
+const addressBlock = "192.168.35";
+
+export const internalGatewayRange = {
+  start: `${addressBlock}.2`,
+  stop: `${addressBlock}.254`,
+};
+
+// stable per name: a change restarts every pod told the address
+export const internalGatewayIp = (name: string) => {
+  const hash = createHash("sha256").update(name).digest();
+  return `${addressBlock}.${2 + (hash.readUInt32BE(0) % 253)}`;
+};
+
+export const internalGateway = ({ name, namespace }: InternalGateway): Obj => ({
+  apiVersion: "gateway.networking.k8s.io/v1",
+  kind: "Gateway",
+  metadata: { name, namespace },
+  spec: {
+    gatewayClassName: "default",
+    infrastructure: {
+      annotations: { [addressAnnotation]: internalGatewayIp(name) },
+      labels: { [internalGatewayLabel]: "true" },
+    },
+    // a route from another namespace would reach a second app
+    allowedListeners: { namespaces: { from: "Same" } },
+    listeners: [
+      {
+        name: "placeholder",
+        port: 80,
+        protocol: "HTTP",
+        allowedRoutes: {
+          namespaces: {
+            from: "Selector",
+            selector: {
+              matchExpressions: [
+                { key: "homelab/does-not-exist", operator: "Exists" },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  },
+});
+
+// names hash to addresses, so two gateways may share one
+export const checkGatewayAddresses = (objects: Obj[]): void => {
+  const owners = new Map<string, string>();
+  for (const object of objects) {
+    const ip =
+      object.kind === "Gateway"
+        ? object.spec?.infrastructure?.annotations?.[addressAnnotation]
+        : undefined;
+    if (typeof ip !== "string") {
+      continue;
+    }
+    const owner = `${object.metadata.namespace}/${object.metadata.name}`;
+    const existing = owners.get(ip);
+    if (existing) {
+      throw new Error(
+        `the gateways ${existing} and ${owner} both have the address ${ip}`,
+      );
+    }
+    owners.set(ip, owner);
+  }
+};
 
 const annotations = {
   useMikrotik: "homelab.benfiola.com/use-external-dns-mikrotik",
@@ -26,13 +110,16 @@ const gatewayAnnotations: Record<Gateway, string[]> = {
   friends: [annotations.useMikrotik, annotations.useCloudflare],
 };
 
-const publish = (gateway: Gateway) =>
-  Object.fromEntries(gatewayAnnotations[gateway].map((a) => [a, ""]));
+const publish = (gateway: GatewayRef) =>
+  typeof gateway === "string"
+    ? Object.fromEntries(gatewayAnnotations[gateway].map((a) => [a, ""]))
+    : {};
 
 // something a route can send traffic to: a Service (as created by `Workload.service`) or
 // just its kind and name
 export type Target =
-  { kind: string; name: string } | { kind: string; metadata: { name: string } };
+  | { kind: string; name: string }
+  | { kind: string; metadata: { name: string } };
 
 const ref = (to: Target) => ({
   kind: to.kind,
@@ -49,7 +136,7 @@ const protocols = {
 type RouteKind = keyof typeof protocols;
 
 const listenerSet = (opts: {
-  gateway: Gateway;
+  gateway: GatewayRef;
   name: string;
   routeKind: RouteKind;
   port: number;
@@ -72,8 +159,7 @@ const listenerSet = (opts: {
       parentRef: {
         group: "gateway.networking.k8s.io",
         kind: "Gateway",
-        name: gateway,
-        namespace: "gateway",
+        ...parentOf(gateway),
       },
       listeners: [
         {
@@ -99,6 +185,10 @@ const listenerSet = (opts: {
 
 const routeName = (name: string) => name.replaceAll(".", "-");
 
+// an internal gateway serves hostnames that a vlan's gateway does too, in the same namespace
+const scoped = (gateway: GatewayRef, name: string) =>
+  typeof gateway === "string" ? name : `${name}.internal`;
+
 const route = (kind: RouteKind, metadata: Obj, spec: Obj): Obj => ({
   apiVersion: "gateway.networking.k8s.io/v1",
   kind,
@@ -109,29 +199,24 @@ const route = (kind: RouteKind, metadata: Obj, spec: Obj): Obj => ({
 // the https listener of a hostname, and the route attached to it
 const hostRoutes = (
   kind: "HTTPRoute" | "GRPCRoute",
-  gateway: Gateway,
+  gateway: GatewayRef,
   hostname: string,
   rules: Obj[],
-): Obj[] => [
-  listenerSet({
-    gateway,
-    name: hostname,
-    hostname,
-    port: 443,
-    routeKind: kind,
-  }),
-  route(
-    kind,
-    { name: routeName(hostname), annotations: publish(gateway) },
-    {
-      hostnames: [hostname],
-      parentRefs: [
-        { kind: "ListenerSet", name: hostname, sectionName: hostname },
-      ],
-      rules,
-    },
-  ),
-];
+): Obj[] => {
+  const name = scoped(gateway, hostname);
+  return [
+    listenerSet({ gateway, name, hostname, port: 443, routeKind: kind }),
+    route(
+      kind,
+      { name: routeName(name), annotations: publish(gateway) },
+      {
+        hostnames: [hostname],
+        parentRefs: [{ kind: "ListenerSet", name, sectionName: name }],
+        rules,
+      },
+    ),
+  ];
+};
 
 export interface HttpMatch {
   path?: string;
@@ -144,7 +229,7 @@ export class HttpRoute {
   private readonly listener: Obj;
   private readonly route: Obj;
 
-  constructor(gateway: Gateway, hostname: string) {
+  constructor(gateway: GatewayRef, hostname: string) {
     [this.listener, this.route] = hostRoutes(
       "HTTPRoute",
       gateway,
@@ -186,7 +271,7 @@ export class GrpcRoute {
   private readonly policy?: Obj;
 
   constructor(
-    gateway: Gateway,
+    gateway: GatewayRef,
     hostname: string,
     opts: { timeout?: string } = {},
   ) {
@@ -200,13 +285,13 @@ export class GrpcRoute {
       this.policy = {
         apiVersion: "gateway.envoyproxy.io/v1alpha1",
         kind: "BackendTrafficPolicy",
-        metadata: { name: hostname },
+        metadata: { name: scoped(gateway, hostname) },
         spec: {
           targetRefs: [
             {
               group: "gateway.networking.k8s.io",
               kind: "GRPCRoute",
-              name: routeName(hostname),
+              name: routeName(scoped(gateway, hostname)),
             },
           ],
           timeout: {
@@ -244,21 +329,29 @@ export class GrpcRoute {
 // a plain tcp or udp port on a hostname, sent to a port on a Service
 const portRoute = (
   routeKind: "TCPRoute" | "UDPRoute",
-  gateway: Gateway,
+  gateway: GatewayRef,
   hostname: string,
   fromPort: number,
   to: Target,
   toPort: number,
 ): Obj[] => {
-  const name = routeName(`${hostname}-${fromPort}`);
-  const listener = `${hostname}-${routeKind === "TCPRoute" ? "tcp" : "udp"}-${fromPort}`;
+  const name = routeName(scoped(gateway, `${hostname}-${fromPort}`));
+  const listener = scoped(
+    gateway,
+    `${hostname}-${routeKind === "TCPRoute" ? "tcp" : "udp"}-${fromPort}`,
+  );
   return [
     listenerSet({ gateway, name: listener, port: fromPort, routeKind }),
     route(
       routeKind,
       {
         name,
-        annotations: { [annotations.hostname]: hostname, ...publish(gateway) },
+        annotations: {
+          ...(typeof gateway === "string" && {
+            [annotations.hostname]: hostname,
+          }),
+          ...publish(gateway),
+        },
       },
       {
         parentRefs: [
@@ -276,7 +369,7 @@ const portRoute = (
 };
 
 export const tcpRoute = (
-  gateway: Gateway,
+  gateway: GatewayRef,
   hostname: string,
   fromPort: number,
   to: Target,
@@ -284,7 +377,7 @@ export const tcpRoute = (
 ) => portRoute("TCPRoute", gateway, hostname, fromPort, to, toPort);
 
 export const udpRoute = (
-  gateway: Gateway,
+  gateway: GatewayRef,
   hostname: string,
   fromPort: number,
   to: Target,

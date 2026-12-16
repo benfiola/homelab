@@ -8,6 +8,7 @@ import {
 
 export const app: AppFunction = (h) => {
   const runners = ["runner"];
+  const forgejoHost = "git.fiola.dev";
   const server = "http://forgejo-http.forgejo.svc:3000/";
   const runnerContainer = { image: "data.forgejo.org/forgejo/runner:13.3.0" };
   const dindContainer = { image: "docker.io/docker:29.10.2-dind" };
@@ -32,6 +33,7 @@ export const app: AppFunction = (h) => {
   for (const runner of runners) {
     ns.statefulSet(runner, {
       runtimeClassName: "kata",
+      hostAliases: [h.internalHost("forgejo", forgejoHost)],
       securityContext: { uid: 1000, gid: 1000 },
       volumes: {
         docker: { ephemeral: { size: "200Gi", block: true } },
@@ -94,5 +96,6 @@ export const network: NetworkFunction = (n) => {
   const runner = n.subject("forgejo-runner", pod("runner", "forgejo-runner"));
 
   runner.to(n.ref("forgejo"), tcp(3000));
+  runner.to(n.ref("gateway-forgejo"), tcp(10022, 10443));
   runner.to(cidrs("0.0.0.0/0"), tcp(80, 443));
 };
