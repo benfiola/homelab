@@ -126,12 +126,9 @@ export const network: NetworkFunction = (n) => {
   controller.to(n.kubeApiServer, tcp(6443));
   n.controlPlane.to(controller, tcp(9443));
   n.host.to(controller, tcp(8081));
-  n.ref("gateway-family").to(controller, tcp(18000));
-  n.ref("gateway-friends").to(controller, tcp(18000));
-  n.ref("gateway-infrastructure").to(controller, tcp(18000));
-  n.ref("gateway-personal").to(controller, tcp(18000));
   n.ref("prometheus").to(controller, tcp(19001));
 
+  proxy.to(controller, tcp(18000));
   n.host.to(proxy, tcp(19002, 19003));
   n.ref("prometheus").to(proxy, tcp(19001));
 };
