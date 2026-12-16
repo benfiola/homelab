@@ -17,8 +17,6 @@ jobs:
       group: "${{github.workflow}}"
     defaults:
       run:
-        # every step runs in the dev shell, wherever it runs (the path is absolute for steps that
-        # change directory)
         shell: nix develop ${{github.workspace}} --command bash -euo pipefail {0}
     steps:
       - name: checkout
@@ -50,8 +48,8 @@ jobs:
         env:
           MESSAGE: ${{github.event.head_commit.message}}
         run: |
-          git config user.name forgejo-actions
-          git config user.email forgejo-actions@git.fiola.dev
+          git config user.name homelab-publish
+          git config user.email homelab-publish@git.fiola.dev
           git add -A -- "${MANIFESTS_FOLDER:?}"
           if git diff --cached --quiet; then
             echo "manifests are unchanged"
