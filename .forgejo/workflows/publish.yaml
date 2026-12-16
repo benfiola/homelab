@@ -9,6 +9,7 @@ env:
   MANIFESTS_REPOSITORY: homelab/manifests
   MANIFESTS_BRANCH: main
   MANIFESTS_FOLDER: apps
+  DOCKERHUB_USERNAME: benfiola
 
 jobs:
   publish:
@@ -25,6 +26,11 @@ jobs:
           fetch-depth: 1
       - name: install nix
         uses: https://github.com/cachix/install-nix-action@v32
+      - name: log in to docker hub
+        env:
+          DOCKERHUB_TOKEN: ${{secrets.DOCKERHUB_TOKEN}}
+        run: |
+          printf '%s' "${DOCKERHUB_TOKEN}" | helm registry login registry-1.docker.io --username "${DOCKERHUB_USERNAME}" --password-stdin
       - name: install project
         run: just install
       - name: check
