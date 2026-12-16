@@ -42,6 +42,18 @@ export const internalGatewayIp = (name: string) => {
   return `${addressBlock}.${2 + (hash.readUInt32BE(0) % 253)}`;
 };
 
+// the traffic policy for a gateway: escaped slashes (%2F) in a path reach the app as sent. envoy's
+// default rewrites them to `/` and redirects, which asks for a different resource
+export const gatewayPolicy = (name: string): Obj => ({
+  apiVersion: "gateway.envoyproxy.io/v1alpha1",
+  kind: "ClientTrafficPolicy",
+  metadata: { name },
+  spec: {
+    targetRefs: [{ group: "gateway.networking.k8s.io", kind: "Gateway", name }],
+    path: { escapedSlashesAction: "KeepUnchanged" },
+  },
+});
+
 export const internalGateway = ({ name, namespace }: InternalGateway): Obj => ({
   apiVersion: "gateway.networking.k8s.io/v1",
   kind: "Gateway",
@@ -118,8 +130,7 @@ const publish = (gateway: GatewayRef) =>
 // something a route can send traffic to: a Service (as created by `Workload.service`) or
 // just its kind and name
 export type Target =
-  | { kind: string; name: string }
-  | { kind: string; metadata: { name: string } };
+  { kind: string; name: string } | { kind: string; metadata: { name: string } };
 
 const ref = (to: Target) => ({
   kind: to.kind,

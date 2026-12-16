@@ -1,4 +1,5 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
+import { gatewayPolicy } from "../../tools/lib/k8s/gateway.ts";
 import {
   cidrs,
   gateway,
@@ -25,6 +26,7 @@ export const app: AppFunction = (h) => {
   });
 
   for (const [name, staticIp] of Object.entries(staticIps)) {
+    ns.add(gatewayPolicy(name));
     ns.add({
       apiVersion: "gateway.networking.k8s.io/v1",
       kind: "Gateway",

@@ -20,6 +20,7 @@ import type { NetworkFunction } from "./k8s/network-policy.ts";
 import {
   GrpcRoute,
   HttpRoute,
+  gatewayPolicy,
   internalGateway,
   internalGatewayIp,
   tcpRoute,
@@ -405,6 +406,7 @@ export class Namespace {
     }
     this.gateway = { name: this.name, namespace: this.name };
     this.app.track(internalGateway(this.gateway), this.name);
+    this.app.track(gatewayPolicy(this.name), this.name);
     return this.gateway;
   }
 

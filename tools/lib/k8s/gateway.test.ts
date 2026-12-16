@@ -4,6 +4,7 @@ import {
   checkGatewayAddresses,
   GrpcRoute,
   HttpRoute,
+  gatewayPolicy,
   internalGateway,
   internalGatewayIp,
   internalGatewayLabel,
@@ -233,6 +234,17 @@ describe("internalGateway", () => {
       gateway.spec.listeners[0].allowedRoutes.namespaces.from,
       "Selector",
     );
+  });
+});
+
+describe("gatewayPolicy", () => {
+  const policy = gatewayPolicy("app");
+
+  test("targets its gateway, and keeps escaped slashes in paths as sent", () => {
+    assert.deepEqual(policy.spec.targetRefs, [
+      { group: "gateway.networking.k8s.io", kind: "Gateway", name: "app" },
+    ]);
+    assert.equal(policy.spec.path.escapedSlashesAction, "KeepUnchanged");
   });
 });
 
