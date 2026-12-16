@@ -9,7 +9,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
   const chart = await ns.helm(
-    "oci://ghcr.io/rajsinghtech/charts/garage-operator?version=0.9.9",
+    "oci://ghcr.io/rajsinghtech/charts/garage-operator?version=0.9.10",
     {
       values: {
         grafanaDashboard: {
