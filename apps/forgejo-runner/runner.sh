@@ -10,6 +10,10 @@ uuid="$(printf %.16s "${secret}" | od -An -tx1 | tr -d ' \n' |
 cat > "${CONFIG_FILE}" <<EOF
 runner:
   capacity: ${CAPACITY}
+  envs:
+    DOCKER_HOST: tcp://localhost:2376
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
   labels:
     - ubuntu-latest:docker://${JOB_IMAGE}
 cache:
@@ -22,10 +26,6 @@ server:
       token: ${secret}
 container:
   network: host
-  envs:
-    DOCKER_HOST: tcp://localhost:2376
-    DOCKER_TLS_VERIFY: "1"
-    DOCKER_CERT_PATH: /certs/client
   options: -v /certs/client:/certs/client -v ${NIX_VOLUME}:/nix
   valid_volumes:
     - /certs/client
