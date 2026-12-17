@@ -384,7 +384,7 @@ export const app: AppFunction = async (h) => {
       volumes: { data, config: { memory: { sizeLimit: "64Mi" } } },
     })
     .addContainer("unpackerr", {
-      image: "golift/unpackerr:v1.1.0",
+      image: "golift/unpackerr:v1.1.1",
       containerPorts: { web: 5656 },
       env: {
         TZ: h.timezone,
