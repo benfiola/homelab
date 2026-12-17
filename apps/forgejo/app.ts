@@ -66,6 +66,22 @@ export const app: AppFunction = async (h) => {
 
   const security = h.securityContext({ uid: 1000, gid: 1000 });
 
+  const artifactVolumes = [
+    // package registry store.  can attach retention policies.
+    { name: "packages", path: "/data/packages", size: "50Gi" },
+    // workflow artifact space. can expire.
+    {
+      name: "actions-artifacts",
+      path: "/data/actions_artifacts",
+      size: "20Gi",
+    },
+    // content attached to releases. no retention policy or expiry.
+    { name: "attachments", path: "/data/attachments", size: "5Gi" },
+  ].map((volume) => ({
+    ...volume,
+    pvc: ns.pvc(volume.name, { size: volume.size, storageClass: "replicated" }),
+  }));
+
   const databaseSecret = `${database}-app`;
   const dbEnv = (name: string, key: string) => ({
     name: `FORGEJO__database__${name}`,
@@ -133,7 +149,15 @@ export const app: AppFunction = async (h) => {
           },
           { name: "user-secrets", secret: { secretName: userSecrets.name } },
           { name: "scripts", configMap: { name: scripts.metadata.name } },
+          ...artifactVolumes.map(({ name, pvc }) => ({
+            name,
+            persistentVolumeClaim: { claimName: pvc.name },
+          })),
         ],
+        extraContainerVolumeMounts: artifactVolumes.map(({ name, path }) => ({
+          name,
+          mountPath: path,
+        })),
         containerSecurityContext: security.container,
         podSecurityContext: security.pod,
         persistence: {
