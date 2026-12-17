@@ -8,6 +8,8 @@ import {
   internalGateway,
   internalGatewayIp,
   internalGatewayLabel,
+  internalGatewayRange,
+  internalGateways,
   tcpRoute,
   udpRoute,
 } from "./gateway.ts";
@@ -199,28 +201,40 @@ describe("tcpRoute and udpRoute", () => {
 });
 
 describe("internalGatewayIp", () => {
-  test("is the same for a name every time, within the pool", () => {
-    for (const name of ["forgejo", "home-assistant", "a", "b", "c"]) {
-      const ip = internalGatewayIp(name);
-      assert.equal(ip, internalGatewayIp(name));
-      assert.match(ip, /^192\.168\.35\.\d+$/);
-      const host = Number(ip.split(".")[3]);
-      assert.ok(host >= 2 && host <= 254, `${ip} is outside 2-254`);
-    }
+  test("is the configured address of a gateway", () => {
+    assert.equal(internalGatewayIp("forgejo"), internalGateways.forgejo.ip);
   });
 
-  test("differs between names that don't hash alike", () => {
-    assert.notEqual(internalGatewayIp("forgejo"), internalGatewayIp("grafana"));
+  test("refuses a gateway with no address", () => {
+    assert.throws(
+      () => internalGatewayIp("nothing"),
+      /not an internal gateway/,
+    );
+  });
+
+  test("gives every gateway its own address, within the pool", () => {
+    const ips = Object.values(internalGateways).map((g) => g.ip);
+    assert.equal(new Set(ips).size, ips.length);
+    const { start, stop } = internalGatewayRange;
+    const last = (ip: string) => Number(ip.split(".")[3]);
+    const prefix = (ip: string) => ip.split(".").slice(0, 3).join(".");
+    for (const ip of ips) {
+      assert.equal(prefix(ip), prefix(start));
+      assert.ok(
+        last(ip) >= last(start) && last(ip) <= last(stop),
+        `${ip} is outside the pool`,
+      );
+    }
   });
 });
 
 describe("internalGateway", () => {
-  const gateway = internalGateway({ name: "app", namespace: "app" });
+  const gateway = internalGateway({ name: "forgejo", namespace: "forgejo" });
 
   test("asks for its address, and is labelled for the pool and the advertisement", () => {
     assert.equal(
       gateway.spec.infrastructure.annotations["lbipam.cilium.io/ips"],
-      internalGatewayIp("app"),
+      internalGatewayIp("forgejo"),
     );
     assert.equal(
       gateway.spec.infrastructure.labels[internalGatewayLabel],
@@ -259,8 +273,8 @@ describe("checkGatewayAddresses", () => {
 
   test("accepts distinct addresses, and gateways that ask for none", () => {
     checkGatewayAddresses([
-      gateway("a", "192.168.35.2"),
-      gateway("b", "192.168.35.3"),
+      gateway("a", "10.200.0.2"),
+      gateway("b", "10.200.0.3"),
       gateway("c"),
       { kind: "Service", metadata: { name: "x" } },
     ]);
@@ -270,10 +284,10 @@ describe("checkGatewayAddresses", () => {
     assert.throws(
       () =>
         checkGatewayAddresses([
-          gateway("a", "192.168.35.2"),
-          gateway("b", "192.168.35.2"),
+          gateway("a", "10.200.0.2"),
+          gateway("b", "10.200.0.2"),
         ]),
-      /a\/a and b\/b both have the address 192\.168\.35\.2/,
+      /a\/a and b\/b both have the address 10\.200\.0\.2/,
     );
   });
 });

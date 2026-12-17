@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { compact } from "../object.ts";
 
 type Obj = Record<string, any>;
@@ -29,18 +28,44 @@ const parentOf = (gateway: GatewayRef) =>
 export const internalGatewayLabel = "homelab.benfiola.com/internal-gateway";
 
 const addressAnnotation = "lbipam.cilium.io/ips";
-const addressBlock = "192.168.35";
 
+// internal gateways are only ever reached through service translation on a node or pod (cilium
+// rewrites the address to an envoy pod before a packet exists), so nothing routes these
+// addresses. they share the 10.x space of the cluster's own virtual addresses, and must stay clear
+// of them: pods are 10.244.0.0/16 and services 10.96.0.0/12 (talos' defaults)
 export const internalGatewayRange = {
-  start: `${addressBlock}.2`,
-  stop: `${addressBlock}.254`,
+  start: "10.200.0.2",
+  stop: "10.200.0.254",
 };
 
-// stable per name: a change restarts every pod told the address
-export const internalGatewayIp = (name: string) => {
-  const hash = createHash("sha256").update(name).digest();
-  return `${addressBlock}.${2 + (hash.readUInt32BE(0) % 253)}`;
+// every internal gateway, by name (the namespace of the app that owns it): its address, and the
+// hostnames it serves. explicit so that what is told the address (pods, via `internalHost`; nodes,
+// via talos' hosts) agrees with the gateway
+export interface InternalGatewayConfig {
+  ip: string;
+  hostnames: string[];
+}
+
+export const internalGateways: Record<string, InternalGatewayConfig> = {
+  forgejo: { ip: "10.200.0.2", hostnames: ["git.fiola.dev"] },
 };
+
+const internalGatewayConfig = (name: string): InternalGatewayConfig => {
+  const config = internalGateways[name];
+  if (config === undefined) {
+    throw new Error(
+      `${name} is not an internal gateway: add it to internalGateways in tools/lib/k8s/gateway.ts`,
+    );
+  }
+  return config;
+};
+
+export const internalGatewayIp = (name: string) =>
+  internalGatewayConfig(name).ip;
+
+// the hostnames an internal gateway serves
+export const internalGatewayHostnames = (name: string) =>
+  internalGatewayConfig(name).hostnames;
 
 // the traffic policy for a gateway: escaped slashes (%2F) in a path reach the app as sent. envoy's
 // default rewrites them to `/` and redirects, which asks for a different resource
@@ -86,7 +111,7 @@ export const internalGateway = ({ name, namespace }: InternalGateway): Obj => ({
   },
 });
 
-// names hash to addresses, so two gateways may share one
+// two gateways may not share an address
 export const checkGatewayAddresses = (objects: Obj[]): void => {
   const owners = new Map<string, string>();
   for (const object of objects) {

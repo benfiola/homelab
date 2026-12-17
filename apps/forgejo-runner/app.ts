@@ -1,4 +1,5 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
+import { internalGatewayHostnames } from "../../tools/lib/k8s/gateway.ts";
 import {
   cidrs,
   pod,
@@ -8,7 +9,7 @@ import {
 
 export const app: AppFunction = (h) => {
   const runners = ["runner"];
-  const forgejoHost = "git.fiola.dev";
+  const [forgejoHost] = internalGatewayHostnames("forgejo");
   const capacity = 4;
   const nixVolume = "nix";
   const server = `https://${forgejoHost}/`;

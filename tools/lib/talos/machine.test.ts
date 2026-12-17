@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Profile, Node, Talos } from "./config.ts";
+import { internalGateways } from "../k8s/gateway.ts";
 import {
+  hostDocuments,
   machineConfig,
   merge,
   mergeDocuments,
@@ -82,6 +84,29 @@ describe("nodeDocuments", () => {
   });
 });
 
+describe("hostDocuments", () => {
+  test("names every internal gateway's hostnames at its address", () => {
+    const docs = hostDocuments();
+    assert.equal(docs.length, Object.keys(internalGateways).length);
+    for (const { ip, hostnames } of Object.values(internalGateways)) {
+      assert.deepEqual(
+        docs.find((d) => d.name === ip),
+        {
+          apiVersion: "v1alpha1",
+          kind: "StaticHostConfig",
+          name: ip,
+          hostnames,
+        },
+      );
+    }
+  });
+
+  test("every node gets them", () => {
+    const docs = machineConfig(talos, node, []);
+    assert.ok(docs.some((d) => d.kind === "StaticHostConfig"));
+  });
+});
+
 describe("machineConfig", () => {
   const generated = [
     {
@@ -104,7 +129,11 @@ describe("machineConfig", () => {
     const docs = machineConfig(talos, node, generated);
     assert.ok(!docs.some((d) => d.kind === "ControlPlaneOnly"));
     assert.ok(!docs.some((d) => d.kind === "OtherOnly"));
-    const cp = machineConfig(talos, { ...node, role: "controlplane" }, generated);
+    const cp = machineConfig(
+      talos,
+      { ...node, role: "controlplane" },
+      generated,
+    );
     assert.ok(cp.some((d) => d.kind === "ControlPlaneOnly"));
   });
 
@@ -154,10 +183,9 @@ describe("merge", () => {
       merge({ a: 1, b: { c: 1 } }, { b: { $patch: "delete" } }),
       { a: 1 },
     );
-    assert.deepEqual(
-      merge({ b: 1 }, { b: { $patch: "delete" } }, { b: 2 }),
-      { b: 2 },
-    );
+    assert.deepEqual(merge({ b: 1 }, { b: { $patch: "delete" } }, { b: 2 }), {
+      b: 2,
+    });
     assert.deepEqual(merge({ a: 1 }, { b: { $patch: "delete" } }), { a: 1 });
   });
 

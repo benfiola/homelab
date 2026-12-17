@@ -1,4 +1,5 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
+import { internalGatewayHostnames } from "../../tools/lib/k8s/gateway.ts";
 import {
   gateway,
   pod,
@@ -7,7 +8,7 @@ import {
 } from "../../tools/lib/k8s/network-policy.ts";
 
 export const app: AppFunction = async (h) => {
-  const host = "git.fiola.dev";
+  const [host] = internalGatewayHostnames("forgejo");
   const database = "forgejo-db";
   const runners = ["runner"];
   const users = ["bot", "renovate"];
@@ -222,6 +223,7 @@ export const network: NetworkFunction = (n) => {
   );
 
   internal.to(forgejo, tcp(2222, 3000));
+  n.nodes.to(internal, tcp(10443));
 
   forgejo.to(n.ref("postgresql"), tcp(5432));
   forgejo.to(n.ref("postfix"), tcp(587));
