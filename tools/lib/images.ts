@@ -1,8 +1,8 @@
-// images shared by several apps (h.images). written as "image:" entries, so renovate finds them
-// like any other.
-const list = [
-  { key: "toolbox", image: "ghcr.io/benfiola/homelab-images/toolbox:1.2.7" },
-] as const;
+// images shared by several apps (h.images), each written as a quoted "registry/name:tag" so
+// renovate finds it like any other
+export const images = {
+  toolbox: "ghcr.io/benfiola/homelab-images/toolbox:1.2.7",
+} as const;
 
 // an image as the repository and tag values that charts take. it is written whole, as
 // h.helmImage("repo/name:tag"), so renovate finds it like any other.
@@ -13,11 +13,3 @@ export const helmImage = (ref: string): { repository: string; tag: string } => {
   }
   return { repository: ref.slice(0, colon), tag: ref.slice(colon + 1) };
 };
-
-type Images = {
-  [entry in (typeof list)[number] as entry["key"]]: entry["image"];
-};
-
-export const images = Object.fromEntries(
-  list.map((entry) => [entry.key, entry.image]),
-) as Images;

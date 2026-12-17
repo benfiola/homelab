@@ -14,7 +14,6 @@ export const app: AppFunction = async (h) => {
 
   const ns = h.namespace();
 
-  const image = "ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie";
   ns.add({
     apiVersion: "postgresql.cnpg.io/v1",
     kind: "Cluster",
@@ -22,7 +21,7 @@ export const app: AppFunction = async (h) => {
     spec: {
       instances: 1,
       enablePDB: false,
-      imageName: image,
+      imageName: "ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie",
       bootstrap: { initdb: { database: "forgejo", owner: "forgejo" } },
       storage: { size: "1Gi", storageClass: "replicated" },
       resources: {
@@ -92,8 +91,8 @@ export const app: AppFunction = async (h) => {
   const userSecretsPath = "/user-secrets";
   const scripts = ns.configMap("forgejo-scripts", h.files("sync.sh"));
 
-  const server = { image: "code.forgejo.org/forgejo/forgejo:17.0.3" };
-  const serverRootlessImage = `${server.image}-rootless`;
+  const serverImage = "code.forgejo.org/forgejo/forgejo:17.0.3";
+  const serverRootlessImage = `${serverImage}-rootless`;
 
   const chart = await ns.helm(
     "oci://code.forgejo.org/forgejo-helm/forgejo?version=17.3.4",
@@ -101,7 +100,7 @@ export const app: AppFunction = async (h) => {
       values: {
         image: {
           registry: "",
-          ...h.helmImage(server.image),
+          ...h.helmImage(serverImage),
         },
         extraContainers: [
           {

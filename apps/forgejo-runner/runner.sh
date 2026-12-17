@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}" "${CACHE_DIR:?}" "${CAPACITY:?}" "${NIX_VOLUME:?}"
+: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}" "${CACHE_DIR:?}" "${JOB_IMAGE:?}" "${CAPACITY:?}" "${NIX_VOLUME:?}"
 
 secret="$(cat "${SECRET_FILE}")"
 uuid="$(printf %.16s "${secret}" | od -An -tx1 | tr -d ' \n' |
@@ -11,7 +11,7 @@ cat > "${CONFIG_FILE}" <<EOF
 runner:
   capacity: ${CAPACITY}
   labels:
-    - ubuntu-latest:docker://ghcr.io/benfiola/homelab-images/runner:1.0.0
+    - ubuntu-latest:docker://${JOB_IMAGE}
 cache:
   dir: ${CACHE_DIR}
 server:

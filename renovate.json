@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Pull requests open on their own but are never merged automatically, because merging to main publishes manifests that flux applies to the cluster. Commits read 'bump <name> to <version>', rather than using semantic commits.",
-    "Detection: jsonnetfile.json (with its lock file) is handled by the jsonnet-bundler manager. TypeScript has no built-in manager, so what an app.ts declares is found by shape (see tools/checks/renovate.test.ts, which fails if something is written in a way these rules can't see): container images (`image: \"repo/name:tag\"`, or `h.helmImage(\"repo/name:tag\")` in a chart's values), helm charts (`ns.helm(\"<repository url>/<chart>?version=<version>\")`), upstream kustomize overlays (`ns.kustomize(\"github.com/org/repo/path?ref=tag\")`), and versioned github urls."
+    "Detection: jsonnetfile.json (with its lock file) is handled by the jsonnet-bundler manager. TypeScript has no built-in manager, so what an app.ts declares is found by shape (see tools/checks/renovate.test.ts, which fails if something is written in a way these rules can't see): container images (any quoted \"registry/name:tag\", wherever it is written), helm charts (`ns.helm(\"<repository url>/<chart>?version=<version>\")`), upstream kustomize overlays (`ns.kustomize(\"github.com/org/repo/path?ref=tag\")`), and versioned github urls."
   ],
   "extends": ["config:recommended"],
   "dependencyDashboard": true,
@@ -27,14 +27,13 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "container images in app.ts (`image: \"repo:tag\"`, or `h.helmImage(\"repo:tag\")` for a chart's values) and the shared images",
+      "description": "container images in app.ts and the shared images: any quoted \"registry/name:tag\", so an image can be written as a field, a constant, an argument or a value",
       "managerFilePatterns": [
         "/^apps/[^/]+/app\\.ts$/",
         "/^tools/lib/images\\.ts$/"
       ],
       "matchStrings": [
-        "\\bimage\\s*[:=]\\s*\"(?<depName>[^\"\\s:@]+):(?<currentValue>[^\"\\s@]+)\"",
-        "\\bh\\.helmImage\\(\\s*\"(?<depName>[^\"\\s:@]+):(?<currentValue>[^\"\\s@]+)\""
+        "\"(?<depName>(?:[a-z0-9.-]+/)+[\\w.-]+):(?<currentValue>\\w[\\w.-]*)\""
       ],
       "datasourceTemplate": "docker"
     },

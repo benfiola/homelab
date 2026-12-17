@@ -191,7 +191,7 @@ describe("images in typescript", () => {
     assert.deepEqual(
       missed,
       [],
-      'write images as `image: "repo/name:tag"` so renovate can see them',
+      'write images as a quoted "registry/name:tag" so renovate can see them',
     );
   });
 

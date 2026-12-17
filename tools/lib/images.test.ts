@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { helmImage } from "./images.ts";
+import { helmImage, images } from "./images.ts";
+
+describe("images", () => {
+  test("are written as repo/name:tag", () => {
+    for (const image of Object.values(images)) {
+      assert.match(image, /^[\w.-]+(\/[\w.-]+)+:[\w.-]+$/);
+    }
+  });
+});
 
 describe("helmImage", () => {
   test("splits an image into a repository and a tag", () => {

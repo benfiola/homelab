@@ -12,8 +12,6 @@ export const app: AppFunction = (h) => {
   const capacity = 4;
   const nixVolume = "nix";
   const server = `https://${forgejoHost}/`;
-  const runnerContainer = { image: "data.forgejo.org/forgejo/runner:13.3.0" };
-  const dindContainer = { image: "docker.io/docker:29.10.2-dind" };
   const paths = {
     secrets: "/runner-secrets",
     data: "/data",
@@ -60,13 +58,14 @@ export const app: AppFunction = (h) => {
         volumeDevices: { docker: paths.dockerDevice },
       })
       .addContainer("runner", {
-        image: runnerContainer.image,
+        image: "data.forgejo.org/forgejo/runner:13.3.0",
         cmd: ["sh", "/scripts/runner.sh"],
         env: {
           SECRET_FILE: `${paths.secrets}/${runnerSecret(runner)}`,
           SERVER_URL: server,
           CONFIG_FILE: `${paths.data}/config.yml`,
           CACHE_DIR: paths.cache,
+          JOB_IMAGE: "ghcr.io/benfiola/homelab-images/runner:1.0.2",
           CAPACITY: String(capacity),
           NIX_VOLUME: nixVolume,
           DOCKER_HOST: "tcp://localhost:2376",
@@ -86,7 +85,7 @@ export const app: AppFunction = (h) => {
         },
       })
       .addContainer("docker", {
-        image: dindContainer.image,
+        image: "docker.io/docker:29.10.2-dind",
         cmd: ["sh", "/scripts/docker.sh"],
         env: { DEVICE: paths.dockerDevice, DOCKER_TLS_CERTDIR: "/certs" },
         resources: {

@@ -45,7 +45,6 @@ export const app: AppFunction = async (h) => {
     ),
   );
 
-  const toolbox = h.images.toolbox;
   const data = { pvc: { name: "media" } };
   const linuxserver = { PUID: "1000", PGID: "1000", TZ: h.timezone };
   // linuxserver images run as root and write their files as PUID 1000, group root: their backups
@@ -70,7 +69,7 @@ export const app: AppFunction = async (h) => {
       scripts: { configMap: scripts.metadata.name },
     },
   }).addContainer("init-fs", {
-    image: toolbox,
+    image: h.images.toolbox,
     cmd: ["bash"],
     args: ["/scripts/init-data.sh"],
     env: { DATA_DIR: initialized.dir, INITIALIZED_FILE: initialized.file },
@@ -84,7 +83,7 @@ export const app: AppFunction = async (h) => {
     workload.addVolume("wfdi-scripts", { configMap: scripts.metadata.name });
     workload.addVolume("wfdi-data", data);
     workload.addInitContainer("wait-for-data-init", {
-      image: toolbox,
+      image: h.images.toolbox,
       cmd: ["bash"],
       args: ["/scripts/wait-for-data-init.sh"],
       env: { INITIALIZED_FILE: initialized.file, TIMEOUT: "30" },
