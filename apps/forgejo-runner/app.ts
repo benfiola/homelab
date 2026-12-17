@@ -17,6 +17,7 @@ export const app: AppFunction = (h) => {
   const paths = {
     secrets: "/runner-secrets",
     data: "/data",
+    cache: "/cache",
     dockerDevice: "/dev/docker-disk",
   };
 
@@ -39,6 +40,7 @@ export const app: AppFunction = (h) => {
       securityContext: { uid: 1000, gid: 1000 },
       volumes: {
         docker: { ephemeral: { size: "200Gi", block: true } },
+        cache: { pvc: { size: "20Gi", storageClass: "replicated" } },
         certs: { memory: {} },
         data: { memory: {} },
         secrets: { secret: secrets.name },
@@ -64,6 +66,7 @@ export const app: AppFunction = (h) => {
           SECRET_FILE: `${paths.secrets}/${runnerSecret(runner)}`,
           SERVER_URL: server,
           CONFIG_FILE: `${paths.data}/config.yml`,
+          CACHE_DIR: paths.cache,
           CAPACITY: String(capacity),
           NIX_VOLUME: nixVolume,
           DOCKER_HOST: "tcp://localhost:2376",
@@ -75,6 +78,7 @@ export const app: AppFunction = (h) => {
           limits: { cpu: "1", memory: "1Gi" },
         },
         volumeMounts: {
+          cache: paths.cache,
           certs: "/certs",
           data: paths.data,
           secrets: paths.secrets,
