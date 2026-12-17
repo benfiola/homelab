@@ -15,7 +15,7 @@ export const app: AppFunction = async (h) => {
   const security = h.securityContext();
 
   const chart = await ns.helm(
-    "https://grafana.github.io/helm-charts/alloy?version=1.16.1",
+    "https://grafana.github.io/helm-charts/alloy?version=1.17.0",
     {
       values: {
         serviceMonitor: { enabled: true },
