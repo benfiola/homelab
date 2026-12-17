@@ -9,8 +9,6 @@ import {
 export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
-  // loki stores its data in garage, and reads the key from the Secret garage generates
-  const key = ns.garageKey(h.app);
   const security = h.securityContext();
 
   // the datasource grafana queries loki through
@@ -51,7 +49,10 @@ export const app: AppFunction = async (h) => {
           analytics: { reporting_enabled: false },
           auth_enabled: false,
           commonConfig: { replication_factor: 1 },
-          compactor: { delete_request_store: "s3", retention_enabled: true },
+          compactor: {
+            delete_request_store: "filesystem",
+            retention_enabled: true,
+          },
           containerSecurityContext: security.container,
           ingester: { chunk_encoding: "snappy" },
           livenessProbe: {
@@ -86,28 +87,13 @@ export const app: AppFunction = async (h) => {
               {
                 from: "2024-04-01",
                 index: { prefix: "loki_index_", period: "24h" },
-                object_store: "s3",
+                object_store: "filesystem",
                 schema: "v13",
                 store: "tsdb",
               },
             ],
           },
-          storage: {
-            bucketNames: {
-              admin: "loki-admin",
-              chunks: "loki-chunks",
-              ruler: "loki-ruler",
-            },
-            type: "s3",
-            s3: {
-              accessKeyId: "${S3_ACCESS_KEY_ID}",
-              endpoint: "garage.garage.svc:3900",
-              insecure: true,
-              region: "garage",
-              s3ForcePathStyle: true,
-              secretAccessKey: "${S3_SECRET_ACCESS_KEY}",
-            },
-          },
+          storage: { type: "filesystem" },
         },
         lokiCanary: { enabled: false },
         memcached: {
@@ -128,28 +114,7 @@ export const app: AppFunction = async (h) => {
         },
         read: { replicas: 0 },
         singleBinary: {
-          extraArgs: ["--config.expand-env=true"],
-          extraEnv: [
-            {
-              name: "S3_ACCESS_KEY_ID",
-              valueFrom: {
-                secretKeyRef: {
-                  name: key.secret,
-                  key: key.accessKeyIdKey,
-                },
-              },
-            },
-            {
-              name: "S3_SECRET_ACCESS_KEY",
-              valueFrom: {
-                secretKeyRef: {
-                  name: key.secret,
-                  key: key.secretAccessKeyKey,
-                },
-              },
-            },
-          ],
-          persistence: { storageClass: "standard" },
+          persistence: { size: "30Gi", storageClass: "replicated" },
           replicas: 1,
         },
         test: { enabled: false },
@@ -157,10 +122,6 @@ export const app: AppFunction = async (h) => {
       },
     },
   );
-
-  ns.garageBucket(`${h.app}-admin`, [key]);
-  ns.garageBucket(`${h.app}-chunks`, [key]);
-  ns.garageBucket(`${h.app}-ruler`, [key]);
 
   h.postRender((e) => {
     const alerts = e.find({ kind: "PrometheusRule", name: "loki-loki-alerts" });
@@ -212,7 +173,6 @@ export const network: NetworkFunction = (n) => {
 
   loki
     .to(n.kubeApiServer, tcp(6443))
-    .to(n.ref("garage"), tcp(3900))
     .to(memcachedChunksCache, tcp(11211))
     .to(memcachedResultsCache, tcp(11211));
   n.host.to(loki, tcp(3100));
