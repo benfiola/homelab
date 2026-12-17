@@ -109,7 +109,7 @@ export const app: AppFunction = (h) => {
                   ],
                 },
                 {
-                  image: "ghcr.io/kiwigrid/k8s-sidecar:2.14.3",
+                  image: "ghcr.io/kiwigrid/k8s-sidecar:2.18.0",
                   name: "dashboard-sidecar",
                   env: [
                     { name: "LABEL", value: "grafana_dashboard" },
