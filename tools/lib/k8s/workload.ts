@@ -331,6 +331,8 @@ export const workloadKinds = [
 ] as const;
 export type WorkloadKind = (typeof workloadKinds)[number] | "CronJob";
 
+const noReload = { "reloader.stakater.com/auto": "false" };
+
 // the pod template of a workload: a CronJob's is in its job template
 const templateOf = (obj: Obj): Obj | undefined =>
   obj.spec?.jobTemplate?.spec?.template ?? obj.spec?.template;
@@ -421,17 +423,18 @@ export class Workload {
     };
 
     if (kind === "CronJob") {
-      // runs that overlap are skipped, not queued: what a job that backs something up wants
       this.obj = {
         apiVersion: "batch/v1",
         kind,
-        metadata: { name },
+        // prevent reloader from reloading cronjobs and manually triggering jobs
+        metadata: { name, annotations: noReload },
         spec: {
           schedule: opts.schedule,
           concurrencyPolicy: "Forbid",
           successfulJobsHistoryLimit: 1,
           failedJobsHistoryLimit: 3,
           jobTemplate: {
+            metadata: { annotations: noReload },
             spec: {
               backoffLimit: opts.retries,
               activeDeadlineSeconds: opts.deadline,

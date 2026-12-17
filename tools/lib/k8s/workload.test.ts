@@ -521,6 +521,13 @@ describe("CronJob", () => {
     assert.equal(obj.spec.concurrencyPolicy, "Forbid");
   });
 
+  test("opts out of reloader, for the cron job and the jobs it makes", () => {
+    const obj = job().objects()[0];
+    const key = "reloader.stakater.com/auto";
+    assert.equal(obj.metadata.annotations[key], "false");
+    assert.equal(obj.spec.jobTemplate.metadata.annotations[key], "false");
+  });
+
   test("needs a schedule", () => {
     assert.throws(
       () => new Workload("CronJob", "nightly"),
