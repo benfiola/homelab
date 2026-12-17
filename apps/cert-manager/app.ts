@@ -16,7 +16,7 @@ export const app: AppFunction = async (h) => {
   const ns = h.namespace();
 
   const chart = await ns.helm(
-    "oci://quay.io/jetstack/charts/cert-manager?version=v1.21.3",
+    "oci://quay.io/jetstack/charts/cert-manager?version=v1.22.0",
     {
       values: {
         config: {
