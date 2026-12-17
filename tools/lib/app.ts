@@ -2,7 +2,17 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { crdsApp, fluxDeclaration, listApps, networkFunction } from "./apps.ts";
 import { helmImage, images } from "./images.ts";
+import {
+  assetKeys,
+  assetsApp,
+  assetsBucket,
+  assetsPath,
+  assetsSyncGroup,
+  assetsSyncScript,
+  type SyncAssetsOptions,
+} from "./k8s/assets.ts";
 import { editor, type Editor } from "./k8s/edit.ts";
+import { podLabel } from "./k8s/labels.ts";
 import type { FluxDeclaration } from "./k8s/flux.ts";
 import {
   bucketSyncPolicy,
@@ -533,6 +543,58 @@ export class Namespace {
     return { name };
   }
 
+  // what `workload.syncAssets` adds: the credentials and script (once per workload), and a
+  // container that syncs. `index` counts the workload's calls
+  syncAssets(
+    workload: Workload,
+    volume: string,
+    opts: SyncAssetsOptions,
+    index: number,
+  ): void {
+    const name = `${workload.name}-assets`;
+    const to = assetsPath("to", opts.to ?? "");
+    const from = assetsPath("from", opts.from ?? this.app.app);
+    if (from === "") {
+      throw new Error(`${name}: from is the whole bucket: name a folder of it`);
+    }
+    const files = (opts.files ?? []).map((f) => assetsPath("file", f));
+    if (opts.files && files.length === 0) {
+      throw new Error(
+        `${name}: files is empty: leave it out to copy everything`,
+      );
+    }
+
+    // the Secret, script and label are the workload's, whatever the number of calls
+    const secret = secretKeys(name, assetKeys);
+    if (index === 0) {
+      this.secrets(name, assetKeys, { from: assetsApp });
+      this.configMap(name, { "sync-assets.sh": assetsSyncScript() });
+      workload
+        .addPodLabels(podLabel(assetsSyncGroup))
+        .addVolume("assets-sync", { configMap: name });
+    }
+
+    workload.addInitContainer(
+      index === 0 ? "sync-assets" : `sync-assets-${index + 1}`,
+      {
+        image: this.app.images.toolbox,
+        args: ["bash", "/assets-sync/sync-assets.sh"],
+        env: {
+          SOURCE: assetsBucket,
+          FROM: from,
+          RCLONE_CONFIG_SOURCE_ACCOUNT: secret.key(
+            "backblaze-application-key-id",
+          ),
+          RCLONE_CONFIG_SOURCE_KEY: secret.key("backblaze-application-key"),
+          ENCRYPTION_KEY: secret.key("encryption-key"),
+          DATA_DIR: `/volume/${to}`.replace(/\/$/, ""),
+          ...(files.length > 0 && { FILES: files.join("\n") }),
+        },
+        volumeMounts: { [volume]: "/volume", "assets-sync": "/assets-sync" },
+      },
+    );
+  }
+
   // backs up a PVC, by name, to backblaze with the credentials in volsync's section of the `apps`
   // file. a workload's own `volumeBackup` names its PVCs, and runs as its pods' user
   volumeBackup(pvc: string, opts: VolsyncBackupOptions = {}): this {
@@ -639,6 +701,7 @@ export class Namespace {
 // namespace, and the namespace's helpers that concern one workload are on it
 export class NamespaceWorkload extends Workload {
   private readonly ns: Namespace;
+  private syncs = 0;
 
   constructor(
     ns: Namespace,
@@ -649,6 +712,17 @@ export class NamespaceWorkload extends Workload {
   ) {
     super(kind, name, opts, (object) => ns.add(object), adopt);
     this.ns = ns;
+  }
+
+  // keeps a directory of a volume's PVC in step with a folder of the assets bucket (`from`, default:
+  // the app's own), as the pods start. anything else in that directory is deleted: `to` says which
+  // (default: the whole volume). what
+  // the pods get is as of their start: delete them to sync again
+  syncAssets(volume: string, opts: SyncAssetsOptions = {}): this {
+    // a volume that isn't a PVC would download the files on every start
+    this.claimName(volume);
+    this.ns.syncAssets(this, volume, opts, this.syncs++);
+    return this;
   }
 
   // backs up a volume's PVC (see `claimName`) with volsync. the mover runs as the pods' user unless

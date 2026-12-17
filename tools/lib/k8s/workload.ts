@@ -551,6 +551,13 @@ export class Workload {
     return this;
   }
 
+  // labels the pods, leaving the selector as it is
+  addPodLabels(labels: Record<string, string>): this {
+    const metadata = (templateOf(this.obj)!.metadata ??= {});
+    metadata.labels = { ...metadata.labels, ...labels };
+    return this;
+  }
+
   addVolume(name: string, volume: Volume): this {
     if (this.volumeNames.has(name)) {
       throw new Error(`Volume "${name}" is already defined on this workload.`);

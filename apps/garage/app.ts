@@ -1,6 +1,5 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
 import {
-  assetsServer,
   pod,
   tcp,
   type NetworkFunction,
@@ -84,10 +83,7 @@ export const app: AppFunction = (h) => {
 };
 
 export const network: NetworkFunction = (n) => {
-  const assets = n.subject("assets-server", assetsServer("*"));
   const garage = n.subject("garage", pod("garage", "garage"));
-
-  assets.to(garage, tcp(3900));
 
   garage.to(garage, tcp(3901));
   n.ref("prometheus").to(garage, tcp(3903));

@@ -23,6 +23,10 @@ talos *args:
 network *args:
     node tools/network.ts {{ args }}
 
+# rclone over the encrypted assets (see tools/assets.ts): just assets (the web GUI), or just assets lsf assets:llama-cpp
+assets *args:
+    node tools/assets.ts {{ args }}
+
 # the secrets this machine holds (see tools/secrets.ts): just secrets pull
 secrets *args:
     node tools/secrets.ts {{ args }}

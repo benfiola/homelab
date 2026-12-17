@@ -1,4 +1,6 @@
 import type { AppFunction } from "../../tools/lib/app.ts";
+import { assetsSyncGroup } from "../../tools/lib/k8s/assets.ts";
+import { labelPattern } from "../../tools/lib/k8s/labels.ts";
 import {
   internalGatewayLabel,
   internalGatewayRange,
@@ -12,12 +14,14 @@ import {
 import {
   cidrs,
   controlPlane,
+  dns,
   dnsWildcard,
   health,
   host,
   icmpv4,
   kubeApiServer,
   kubeDns,
+  labelled,
   nodes,
   pod,
   pods,
@@ -155,8 +159,7 @@ export const app: AppFunction = async (h) => {
       k8sServiceHost: "localhost",
       k8sServicePort: 7445,
       kubeProxyReplacement: true,
-      labels:
-        "kubernetes\\.io/hostname k8s-app app node-role\\.kubernetes\\.io/control-plane gateway\\.envoyproxy\\.io/owning-gateway-name",
+      labels: `kubernetes\\.io/hostname k8s-app app node-role\\.kubernetes\\.io/control-plane gateway\\.envoyproxy\\.io/owning-gateway-name ${labelPattern}`,
       loadBalancer: { mode: "dsr", dsrDispatch: "geneve" },
       socketLB: { hostNamespaceOnly: true },
       nodeLabels:
@@ -499,6 +502,10 @@ export const network: NetworkFunction = (n) => {
   n.subject("pods", pods());
   n.subject("health", health());
 
+  // assets
+  n.subject("assets-sync", labelled(assetsSyncGroup, "*"))
+    .to(dns("*.backblazeb2.com"), tcp(443))
+    .to(dns("*.backblaze.com"), tcp(443));
   // bgp
   n.nodes
     .from(cidrs("192.168.32.1/32"), tcp(179))

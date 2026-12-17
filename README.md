@@ -69,16 +69,18 @@ just build
 flux diff kustomization descheduler --path out/apps/descheduler
 ```
 
-### Back up a volume
+### Browse and change the assets
 
-volsync backs a workload's volume up to cloud storage daily, running as the user its pods run as. Pass a `securityContext` when the files belong to someone else, as with linuxserver images. Back up only what would be painful to recreate: regenerable data (caches, artwork) goes on a volume of its own that isn't backed up.
+`just assets` runs rclone on the encrypted assets in Backblaze: `assets:` is the bucket, with a folder for each app, and `raw:` is Backblaze as it is.
 
-```ts
-const workload = ns.statefulSet("web", {
-  volumes: { config: { pvc: { size: "256Mi", storageClass: "replicated" } } },
-});
-workload.volumeBackup("config");
+```sh
+just assets lsf assets:llama-cpp
+just assets copy ./model.gguf assets:llama-cpp
+just assets moveto assets:llama-cpp/model.gguf assets:llama-cpp/model-v2.gguf
+just assets lsf raw:homelab-assets-698966/llama-cpp   # the encrypted names
 ```
+
+With no arguments it starts rclone's web GUI instead, on port 5580 (`--port` or `ASSETS_PORT` picks another, and its API takes the next one). Open the login link it prints.
 
 ### Change how Flux deploys an app
 

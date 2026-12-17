@@ -355,6 +355,104 @@ describe("App", () => {
     });
   });
 
+  describe("syncAssets", () => {
+    const setup = () => {
+      const h = new App("web", "/apps/web");
+      const set = h.namespace().statefulSet("server", {
+        volumes: { data: { pvc: { size: "1Gi", storageClass: "standard" } } },
+      });
+      return { h, set };
+    };
+    const inits = (h: App) =>
+      h.objects().find((o) => o.kind === "StatefulSet")!.spec.template.spec
+        .initContainers;
+    const envOf = (c: any) =>
+      Object.fromEntries(
+        c.env.map((e: any) => [e.name, e.value ?? e.valueFrom]),
+      );
+
+    test("syncs some files of the app's assets to a directory, before the pods start", () => {
+      const { h, set } = setup();
+      set.syncAssets("data", { to: "models", from: "m", files: ["a", "b"] });
+      const [init] = inits(h);
+      const env = envOf(init);
+      assert.equal(env.SOURCE, "homelab-assets-698966");
+      assert.equal(env.FROM, "m");
+      assert.equal(env.DATA_DIR, "/volume/models");
+      assert.equal(env.FILES, "a\nb");
+      assert.equal(env.ENCRYPTION_KEY.secretKeyRef.name, "server-assets");
+      const objects = h.objects();
+      const sts = objects.find((o) => o.kind === "StatefulSet")!;
+      assert.equal(
+        sts.spec.template.metadata.labels["label.fiola.dev/assets-sync"],
+        "true",
+      );
+      // the selector is immutable
+      assert.deepEqual(sts.spec.selector.matchLabels, {
+        "app.kubernetes.io/name": "server",
+      });
+      const push = objects.find((o) => o.kind === "PushSecret")!;
+      assert.match(
+        push.spec.template.data["encryption-key"],
+        /"assets"\) "encryption-key"/,
+      );
+      assert.match(
+        objects.find((o) => o.kind === "ConfigMap")!.data["sync-assets.sh"],
+        /rclone sync/,
+      );
+    });
+
+    test("with no options, the app's whole folder goes to the volume's root", () => {
+      const { h, set } = setup();
+      set.syncAssets("data");
+      const env = envOf(inits(h)[0]);
+      assert.equal(env.SOURCE, "homelab-assets-698966");
+      assert.equal(env.FROM, "web");
+      assert.equal(env.DATA_DIR, "/volume");
+      assert.ok(!("FILES" in env));
+    });
+
+    test("from is a folder of the bucket: another app's, or one in it", () => {
+      const { h, set } = setup();
+      set.syncAssets("data", { from: "azerothcore/mods" });
+      assert.equal(envOf(inits(h)[0]).FROM, "azerothcore/mods");
+    });
+
+    test("more than one call shares the Secret and the script", () => {
+      const { h, set } = setup();
+      set.syncAssets("data", { to: "mods", from: "mods" });
+      set.syncAssets("data", { to: "maps", from: "maps" });
+      assert.deepEqual(
+        inits(h).map((c: any) => c.name),
+        ["sync-assets", "sync-assets-2"],
+      );
+      const kinds = h.objects().map((o) => o.kind);
+      assert.equal(kinds.filter((k) => k === "PushSecret").length, 1);
+      assert.equal(kinds.filter((k) => k === "ConfigMap").length, 1);
+    });
+
+    test("a volume that isn't a PVC, an empty file list and paths that climb are errors", () => {
+      const { set } = setup();
+      const memory = new App("web", "/apps/web")
+        .namespace()
+        .statefulSet("m", { volumes: { data: { memory: {} } } });
+      assert.throws(() => memory.syncAssets("data"), /is not a PVC/);
+      assert.throws(
+        () => set.syncAssets("data", { files: [] }),
+        /files is empty/,
+      );
+      assert.throws(
+        () => set.syncAssets("data", { to: "../x" }),
+        /must not contain/,
+      );
+      assert.throws(
+        () => set.syncAssets("data", { from: "/" }),
+        /whole bucket/,
+      );
+      assert.throws(() => set.syncAssets("nope"), /no volume/i);
+    });
+  });
+
   test("configMap registers the object and returns it; files reads from the app's directory", async () => {
     const dir = mkdtempSync(join(tmpdir(), "app-"));
     dirs.push(dir);

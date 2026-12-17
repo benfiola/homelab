@@ -1,5 +1,6 @@
 import { canonical } from "../object.ts";
 import type { GatewayRef } from "./gateway.ts";
+import { checkLabelName, podLabel } from "./labels.ts";
 
 type Obj = Record<string, any>;
 
@@ -16,9 +17,11 @@ const selectors = {
     name,
     namespace,
   }),
-  assetsServer: (namespace: string) => ({
-    type: "assetsServer" as const,
+  // the pods of a namespace ('*' is any) labelled for the group `name` (see `podLabel`)
+  labelled: (name: string, namespace: string) => ({
+    type: "labelled" as const,
     category: "subject" as const,
+    name: checkLabelName(name),
     namespace,
   }),
   nodes: () => ({ type: "nodes" as const, category: "subject" as const }),
@@ -90,7 +93,6 @@ const selectors = {
 
 export const {
   app: appLabel,
-  assetsServer,
   nodes,
   pods,
   cidrs,
@@ -104,6 +106,7 @@ export const {
   icmpv4,
   kubeApiServer,
   kubeDns,
+  labelled,
   pod,
   tcp,
   udp,
@@ -165,10 +168,16 @@ const endpointSelector = (selector: Selector): Obj | undefined => {
       return {};
     case "app":
       return podLabels(selector.namespace, { "k8s:app": selector.name });
-    case "assetsServer":
-      return podLabels(selector.namespace, {
-        "k8s:app.kubernetes.io/name": "assets-server",
-      });
+    case "labelled":
+      return podLabels(
+        selector.namespace,
+        Object.fromEntries(
+          Object.entries(podLabel(selector.name)).map(([k, v]) => [
+            `k8s:${k}`,
+            v,
+          ]),
+        ),
+      );
     case "pod":
       return podLabels(selector.namespace, {
         "k8s:app.kubernetes.io/name": selector.name,

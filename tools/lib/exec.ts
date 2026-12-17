@@ -35,7 +35,11 @@ export const capture = async (
 export const run = (
   command: string,
   args: string[],
-  options: { input?: string; interactive?: boolean } = {},
+  options: {
+    input?: string;
+    interactive?: boolean;
+    env?: Record<string, string>;
+  } = {},
 ): Promise<void> =>
   new Promise((resolve, reject) => {
     let stdin: "inherit" | "pipe" | "ignore" = "ignore";
@@ -46,6 +50,7 @@ export const run = (
     }
     const child = spawn(command, args, {
       stdio: [stdin, "inherit", "inherit"],
+      ...(options.env && { env: { ...process.env, ...options.env } }),
     });
     child.on("error", reject);
     child.on("exit", (code) =>
