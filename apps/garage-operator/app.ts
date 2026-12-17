@@ -32,7 +32,7 @@ export const network: NetworkFunction = (n) => {
     pod("garage-operator", "garage-operator"),
   );
 
-  garageOperator.to(n.kubeApiServer, tcp(6443)).to(n.ref("garage"), tcp(3903));
+  garageOperator.to(n.kubeApiServer, tcp(6443));
   n.controlPlane.to(garageOperator, tcp(9443));
   n.host.to(garageOperator, tcp(8081));
   n.ref("prometheus").to(garageOperator, tcp(8443));

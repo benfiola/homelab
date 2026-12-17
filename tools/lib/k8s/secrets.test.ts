@@ -1,3 +1,4 @@
+import { assetKeys } from "./assets.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -7,7 +8,6 @@ import { after, describe, test } from "node:test";
 import {
   appSecrets,
   appTemplatedSecrets,
-  bucketSyncKeys,
   generatedExternalSecret,
   generatedPassword,
   mergeGenerated,
@@ -218,17 +218,17 @@ describe("appSecrets", () => {
   });
 
   test("can read another app's section, into a Secret of another name and namespace", () => {
-    const [secret] = appSecrets("llama-cpp", "bucket-sync-x", bucketSyncKeys, {
-      from: "bucket-sync",
+    const [secret] = appSecrets("llama-cpp", "assets-x", assetKeys, {
+      from: "assets",
       namespace: "elsewhere",
     });
-    assert.equal(secret.metadata.name, "elsewhere-bucket-sync-x");
+    assert.equal(secret.metadata.name, "elsewhere-assets-x");
     assert.deepEqual(secret.spec.secretStoreRefs, [
       { kind: "SecretStore", name: "elsewhere" },
     ]);
     assert.equal(
       secret.spec.template.data["encryption-key"],
-      secretRef("encryption-key", "bucket-sync"),
+      secretRef("encryption-key", "assets"),
     );
   });
 });

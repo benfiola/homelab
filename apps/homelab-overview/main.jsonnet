@@ -55,8 +55,6 @@ local nodeNetwork = 'device!~"lo|veth.*|lxc.*|cilium.*|docker.*"';
 local nodeFilesystem = 'fstype!~"tmpfs|squashfs|overlay|devtmpfs|nfs.*|fuse.*|ramfs|rootfs",mountpoint!~"/var/lib/kubelet/.*|/run/.*|/etc/.*|/usr/.*"';
 local temperature(chips) = 'node_hwmon_temp_celsius * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"%s"}' % chips;
 local firing(severity) = 'count(ALERTS{alertstate="firing",severity="%s",alertname!="Watchdog"}) or vector(0)' % severity;
-// bucket-sync policies that are failing, or have stopped succeeding (syncs run hourly, so two hours is a miss)
-local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (policy) (time() - bucket_sync_policy_last_success_timestamp_seconds) > 7200';
 
 {
   dashboards: {
@@ -80,7 +78,6 @@ local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (poli
           problem('Certificates expiring (14d)', 'count((certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400) or vector(0)', steps=d.ok, description='cert-manager should have renewed these by now'),
           problem('Flux not ready', 'count(gotk_resource_info{ready=~"False|Unknown",suspended!="true"}) or vector(0)', description='Flux resources that are not reconciled and not suspended'),
           problem('Backups out of sync', 'count(volsync_volume_out_of_sync{role="source"} == 1) or vector(0)', description='Volumes whose last VolSync backup is older than their schedule allows. See "Out of sync" below'),
-          problem('Bucket syncs out of sync', 'count(%s) or vector(0)' % bucketOutOfSync, description='bucket-sync policies whose latest sync failed, or that have not succeeded in over two hours. See "Out of sync" below'),
         ],
       ]),
 
@@ -168,12 +165,6 @@ local bucketOutOfSync = 'bucket_sync_policy_consecutive_failures > 0 or on (poli
         ],
       ]),
 
-      d.section('Bucket sync', [
-        [
-          withSteps(nothing(d.bars('Sync duration', { expr: 'sum by (policy) (bucket_sync_sync_duration_seconds_sum{policy!="",result="succeeded"}) / sum by (policy) (bucket_sync_sync_duration_seconds_count{policy!="",result="succeeded"})', legend: '{{policy}}' }, unit='s', description='Average duration of successful bucket-sync runs since the controller last started, per policy. Failures show under "Out of sync"')), [['green'], ['orange', 600], ['red', 1800]]),
-          d.table('Out of sync', bucketOutOfSync, [['policy', 'Policy']], description='bucket-sync policies whose latest sync failed, or that have not succeeded in over two hours (syncs run hourly)'),
-        ],
-      ]),
     ], tags=['homelab']),
   },
 }

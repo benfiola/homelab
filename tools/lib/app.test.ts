@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { App, type Namespace } from "./app.ts";
-import { bucketSyncKeys, secretRef } from "./k8s/secrets.ts";
+import { secretRef } from "./k8s/secrets.ts";
 import { hasCommand, serve } from "./testing.ts";
 
 const deployment = `apiVersion: apps/v1
@@ -320,37 +320,6 @@ describe("App", () => {
       assert.equal(
         new App("web", "/apps/web").secretRef("token"),
         secretRef("token", "web"),
-      );
-    });
-
-    test("assets are synced with bucket-sync's credentials, pushed from its own section", async () => {
-      const h = via("llama-cpp", (h) => h.namespace().assetsServer());
-      const objects = withoutNamespace(h.objects());
-      const push = objects.find((o) => o.kind === "PushSecret")!;
-      assert.equal(
-        push.metadata.name,
-        "llama-cpp-bucket-sync-llama-cpp-assets",
-      );
-      assert.deepEqual(Object.keys(push.spec.template.data), bucketSyncKeys);
-      assert.match(
-        push.spec.template.data["encryption-key"],
-        /"bucket-sync"\) "encryption-key"/,
-      );
-      const policy = objects.find((o) => o.kind === "BucketSyncPolicy");
-      assert.ok(
-        JSON.stringify(policy).includes("bucket-sync-llama-cpp-assets"),
-      );
-    });
-
-    test("the assets server is found in the app's namespace, wherever that is", async () => {
-      const named = (namespaceName?: string) => {
-        const h = new App("llama-cpp", "/apps/llama-cpp");
-        return h.namespace({ name: namespaceName }).assetsServer().url;
-      };
-      assert.equal(named(), "http://assets-server.llama-cpp.svc:8080");
-      assert.equal(
-        named("elsewhere"),
-        "http://assets-server.elsewhere.svc:8080",
       );
     });
   });
@@ -1147,59 +1116,6 @@ describe("namespaces", () => {
       assert.deepEqual(namespaces(h), [`VerticalPodAutoscaler/d=${other}`]);
     });
 
-    test("garage keys and buckets", async () => {
-      const h = new App("web", "/apps/web");
-      const ns = h.namespace({ name: other });
-      const key = ns.garageKey("k");
-      ns.garageBucket("b", [key]);
-      assert.deepEqual(namespaces(h), [
-        `GarageKey/k=${other}`,
-        `GarageReferenceGrant/${other}-web=garage`,
-        `GarageBucket/b=${other}`,
-      ]);
-    });
-
-    test("a grant for the cluster, widened as kinds are added", async () => {
-      const grant = (h: App) =>
-        h.objects().filter((o) => o.kind === "GarageReferenceGrant");
-
-      const keys = new App("web", "/apps/web");
-      const keysNs = keys.namespace({ name: other });
-      keysNs.garageKey("k");
-      keysNs.garageKey("l");
-      assert.deepEqual(
-        grant(keys).map((g) => g.spec.from),
-        [[{ kind: "GarageKey", namespace: other }]],
-      );
-
-      const both = new App("web", "/apps/web");
-      const bothNs = both.namespace({ name: other });
-      const key = bothNs.garageKey("k");
-      bothNs.garageBucket("b", [key]);
-      both.namespace({ name: "elsewhere" }).garageKey("m");
-      const grants = grant(both);
-      assert.deepEqual(
-        grants.map((g) => [g.metadata.name, g.metadata.namespace]),
-        [
-          [`${other}-web`, "garage"],
-          ["elsewhere-web", "garage"],
-        ],
-      );
-      assert.deepEqual(grants[0].spec.from, [
-        { kind: "GarageKey", namespace: other },
-        { kind: "GarageBucket", namespace: other },
-      ]);
-      assert.deepEqual(grants[0].spec.to, [
-        { kind: "GarageCluster", name: "garage" },
-      ]);
-    });
-
-    test("no grant within the cluster's own namespace", async () => {
-      const h = new App("web", "/apps/web");
-      h.namespace({ name: "garage" }).garageKey("k");
-      assert.ok(!h.objects().some((o) => o.kind === "GarageReferenceGrant"));
-    });
-
     test("secrets pushed through external secrets", async () => {
       const h = new App("web", "/apps/web");
       h.namespace({ name: other }).secrets("one", ["a"]);
@@ -1209,30 +1125,6 @@ describe("namespaces", () => {
           .remoteNamespace,
         other,
       );
-    });
-
-    test("an assets server, with all that it makes", async () => {
-      const h = new App("llama-cpp", "/apps/llama-cpp");
-      const { url } = h.namespace({ name: other }).assetsServer();
-      // the objects that push Secrets live in external-secrets-operator, and push into the namespace
-      const pushes = /^(SecretStore|PushSecret)\//;
-      const grants = namespaces(h).filter((f) =>
-        f.startsWith("GarageReferenceGrant/"),
-      );
-      assert.deepEqual(grants, [
-        `GarageReferenceGrant/${other}-llama-cpp=garage`,
-      ]);
-      const found = namespaces(h).filter(
-        (f) => !pushes.test(f) && !f.startsWith("GarageReferenceGrant/"),
-      );
-      assert.ok(found.length > 5);
-      assert.ok(
-        found.every((f) => f.endsWith(`=${other}`)),
-        found.join(", "),
-      );
-      const store = h.objects().find((o) => o.kind === "SecretStore")!;
-      assert.equal(store.spec.provider.kubernetes.remoteNamespace, other);
-      assert.equal(url, `http://assets-server.${other}.svc:8080`);
     });
 
     describe("sources", () => {

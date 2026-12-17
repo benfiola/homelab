@@ -14,17 +14,6 @@ import {
 import { editor, type Editor } from "./k8s/edit.ts";
 import { podLabel } from "./k8s/labels.ts";
 import type { FluxDeclaration } from "./k8s/flux.ts";
-import {
-  bucketSyncPolicy,
-  garageBucket,
-  garageCluster,
-  garageEndpoint,
-  garageKey,
-  garageReferenceGrant,
-  type GarageBucketOptions,
-  type GarageKey,
-  type GarageKeyOptions,
-} from "./k8s/garage.ts";
 import { podMonitor, Service, type MonitorOptions } from "./k8s/monitoring.ts";
 import type { NetworkFunction } from "./k8s/network-policy.ts";
 import {
@@ -42,7 +31,6 @@ import {
 import {
   appSecrets,
   appTemplatedSecrets,
-  bucketSyncKeys,
   esoNamespace,
   generatedExternalSecret,
   generatedPassword,
@@ -106,7 +94,7 @@ export interface HelmSourceOptions {
 // what an app's `h` offers: the App without the machinery its namespaces and the build use
 export type AppHelpers = Omit<
   App,
-  "dir" | "track" | "push" | "grantGarage" | "jsonnet" | "objects"
+  "dir" | "track" | "push" | "jsonnet" | "objects"
 >;
 
 // the type of an app's exported `app`; it types `h`
@@ -152,7 +140,6 @@ export class App {
   private readonly pushStores = new Set<string>();
   private readonly pushed = new Set<string>();
   private readonly generated = new Map<string, string>();
-  private readonly garageGrants = new Map<string, Obj>();
 
   constructor(app: string, dir: string) {
     this.app = app;
@@ -215,23 +202,6 @@ export class App {
       this.track(pushStore(namespace), namespace);
     }
     objects.forEach((object) => this.track(object, namespace));
-  }
-
-  // lets a namespace's garage resources of `kind` reference the cluster: one grant per namespace,
-  // widened as kinds are added, and named for the app too, so apps sharing a namespace don't share one
-  grantGarage(namespace: string, kind: string): void {
-    if (namespace === garageCluster.namespace) {
-      return;
-    }
-    let grant = this.garageGrants.get(namespace);
-    if (!grant) {
-      grant = garageReferenceGrant(namespace, this.app);
-      this.garageGrants.set(namespace, grant);
-      this.track(grant, garageCluster.namespace);
-    }
-    if (!grant.spec.from.some((f: Obj) => f.kind === kind)) {
-      grant.spec.from.push({ kind, namespace });
-    }
   }
 
   // the data of a jsonnet file of the app's directory (with its jsonnetfile.json libraries)
@@ -607,93 +577,6 @@ export class Namespace {
     );
     this.app.track(source, this.name);
     return this;
-  }
-
-  // a garage access key; unless imported it is generated into a Secret named `garage-key-garage-<name>`
-  garageKey(name: string, opts: GarageKeyOptions = {}): GarageKey {
-    const key = garageKey(name, opts);
-    this.app.track(key.object, this.name);
-    this.app.grantGarage(this.name, key.object.kind);
-    return key;
-  }
-
-  // a garage bucket: `owners` own it, and `opts` grant other keys read-write or read-only access
-  garageBucket(
-    name: string,
-    owners: GarageKey[],
-    opts: GarageBucketOptions = {},
-  ): Obj {
-    const bucket = garageBucket(name, owners, opts);
-    this.app.track(bucket, this.name);
-    this.app.grantGarage(this.name, bucket.kind);
-    return bucket;
-  }
-
-  // serves files synced from backblaze into a garage bucket named after the app (bucket, keys,
-  // sync policy, and a read-only rclone server). returns the in-cluster url
-  assetsServer(opts: { syncTimeout?: string } = {}): { url: string } {
-    const name = `${this.app.app}-assets`;
-    const key = garageKey(name);
-    const readKey = garageKey(`${name}-read`);
-    const bucket = garageBucket(name, [key], { roKeys: [readKey] });
-    [key.object, readKey.object, bucket].forEach((o) =>
-      this.app.grantGarage(this.name, o.kind),
-    );
-    const credentials = `bucket-sync-${name}`;
-
-    const objects = [
-      key.object,
-      readKey.object,
-      bucket,
-      bucketSyncPolicy({
-        bucket: name,
-        key,
-        source: `homelab-assets-698966/${this.app.app}`,
-        credentials,
-        syncTimeout: opts.syncTimeout,
-      }),
-    ];
-    objects.forEach((object) => this.app.track(object, this.name));
-    // bucket-sync's backblaze credentials are in a section of their own
-    this.app.push(
-      this.name,
-      appSecrets(this.app.app, credentials, bucketSyncKeys, {
-        namespace: this.name,
-        from: "bucket-sync",
-      }),
-    );
-
-    const server = this.deployment("assets-server").addContainer("rclone", {
-      image: this.app.images.toolbox,
-      containerPorts: { http: 8080 },
-      cmd: ["rclone"],
-      args: ["serve", "http", `source:${name}`, "--addr=:8080"],
-      // listing the bucket also proves garage is reachable. liveness is only the socket: restarting
-      // rclone wouldn't fix garage
-      ...this.app.probes(
-        { tcp: { port: 8080 } },
-        { ready: { http: { path: "/", port: 8080 } }, startup: false },
-      ),
-      env: {
-        RCLONE_CONFIG_SOURCE_TYPE: "s3",
-        RCLONE_CONFIG_SOURCE_PROVIDER: "Other",
-        RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID: {
-          secretKeyRef: { name: readKey.secret, key: readKey.accessKeyIdKey },
-        },
-        RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY: {
-          secretKeyRef: {
-            name: readKey.secret,
-            key: readKey.secretAccessKeyKey,
-          },
-        },
-        RCLONE_CONFIG_SOURCE_ENDPOINT: garageEndpoint,
-        RCLONE_CONFIG_SOURCE_REGION: "garage",
-      },
-    });
-    server.service({ http: 8080 });
-    this.vpa(server);
-
-    return { url: `http://assets-server.${this.name}.svc:8080` };
   }
 }
 
