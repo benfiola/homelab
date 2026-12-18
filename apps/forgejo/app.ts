@@ -92,7 +92,7 @@ export const app: AppFunction = async (h) => {
   const userSecretsPath = "/user-secrets";
   const scripts = ns.configMap("forgejo-scripts", h.files("sync.sh"));
 
-  const serverImage = "code.forgejo.org/forgejo/forgejo:17.0.3";
+  const serverImage = "code.forgejo.org/forgejo/forgejo:17.0.4";
   const serverRootlessImage = `${serverImage}-rootless`;
 
   const chart = await ns.helm(
