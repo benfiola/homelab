@@ -27,7 +27,7 @@ export const app: AppFunction = (h) => {
   workload.syncAssets("data", { files: Object.values(files) });
 
   workload.addContainer("llama-cpp", {
-    image: "ghcr.io/ggml-org/llama.cpp:server-cuda-b13209",
+    image: "ghcr.io/ggml-org/llama.cpp:server-cuda-b13449",
     containerPorts: { web: 8080 },
     args: [
       "--model",
