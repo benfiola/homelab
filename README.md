@@ -42,6 +42,17 @@ Push a secret after changing it, or after generating it for a new cluster. It is
 just secrets push talos
 ```
 
+### Certificates
+
+`just certs` manages the homelab CA: one root that devices trust, which signs the certificates for hosts that can't get one from the cluster. The CA lives in the `cert-manager` section of the `apps` secrets, so the cluster reads it like any other app's secrets.
+
+```sh
+just certs ca                  # make the CA (once), then: just secrets push apps
+just certs show > ca.crt       # the certificate to install on devices that should trust it
+just certs sign                # sign certificates for the hosts in tools/lib/certs/hosts.ts, into out/certs
+just certs status              # when the CA and the signed certificates expire
+```
+
 ## Apps
 
 ### Add or change an app

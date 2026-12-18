@@ -31,6 +31,10 @@ assets *args:
 secrets *args:
     node tools/secrets.ts {{ args }}
 
+# the homelab CA, and the certificates it signs (see tools/certs.ts): just certs sign
+certs *args:
+    node tools/certs.ts {{ args }}
+
 # ready this machine for the cluster: pull secrets, write the talos and kube config (see tools/init.ts)
 init *args:
     node tools/init.ts {{ args }}
