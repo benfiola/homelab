@@ -71,7 +71,23 @@ export const app: AppFunction = async (h) => {
     },
   });
 
+  // the CA made by `just certs ca`
+  ns.add({
+    apiVersion: "cert-manager.io/v1",
+    kind: "ClusterIssuer",
+    metadata: {
+      name: "homelab-ca",
+    },
+    spec: {
+      ca: { secretName: "homelab-ca" },
+    },
+  });
+
   ns.secrets("secrets", ["cloudflare-api-token"]);
+  ns.secrets("homelab-ca", [
+    { key: "ca-crt", as: "tls.crt" },
+    { key: "ca-key", as: "tls.key" },
+  ]);
 
   const mixin = await ns.jsonnet("main.jsonnet");
   ns.add(
