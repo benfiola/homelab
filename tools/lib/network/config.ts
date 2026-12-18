@@ -13,6 +13,9 @@ import { clientName } from "./profiles/routeros.ts";
 
 type Obj = Record<string, any>;
 
+// where `just certs sign` writes
+export const defaultCerts = "out/certs";
+
 export type OutputKind = ProfileName | "wireguard";
 
 export interface Output {
@@ -22,9 +25,18 @@ export interface Output {
 }
 
 // everything the network configuration writes: a file for each device, and for each wireguard client
-export const listOutputs = (dir: string, secrets: Obj = {}): Output[] => {
+export const listOutputs = (
+  dir: string,
+  secrets: Obj = {},
+  certs = defaultCerts,
+): Output[] => {
   const model = loadModel(dir);
-  const ctx: Context = { model, secrets, scripts: join(dir, "scripts") };
+  const ctx: Context = {
+    model,
+    secrets,
+    scripts: join(dir, "scripts"),
+    certs,
+  };
 
   const devices = model.devices.map((device): Output => {
     const profile = profiles[device.profile];
@@ -80,8 +92,9 @@ export const renderNetwork = (
   dir: string,
   secrets: Obj,
   only: string[] = [],
+  certs = defaultCerts,
 ): Record<string, string> => {
-  const outputs = listOutputs(dir, secrets);
+  const outputs = listOutputs(dir, secrets, certs);
   for (const name of only) {
     if (!outputs.some((o) => o.file === name)) {
       throw new Error(

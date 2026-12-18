@@ -7,6 +7,9 @@
 /system/ntp/client/set enabled=yes servers=0.pool.ntp.org,1.pool.ntp.org,2.pool.ntp.org,3.pool.ntp.org
 /system/ntp/server/set enabled=yes
 
+# install the router's certificate, and serve the web interface with it
+{{ router.certificate }}
+
 # create user groups
 /user/group/add name="api" policy=read,write,api,rest-api,!local,!telnet,!ssh,!ftp,!reboot,!policy,!test,!winbox,!password,!web,!sniff,!sensitive,!romon
 

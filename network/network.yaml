@@ -1,4 +1,7 @@
-domain: fiola.dev
+# the domains hosts are found in: fiola.dev, and fiola.lan for what hasn't adopted TLS (or can't). the
+# first suffix is the primary domain
+domain: fiola
+suffixes: [dev, lan]
 resolver: 192.168.88.1
 
 # vlans carried to the access points are bridged on them; those with wifi get networks
@@ -40,34 +43,34 @@ clients:
   tristan: { friends: 5 }
   rj: { friends: 6 }
 
-# static leases. dns publishes <name>.${domain}; allow adds the host to <VLAN>_ALLOW_<X>
+# static leases. dns publishes <name> in each of the suffixes' domains; allow adds the host to <VLAN>_ALLOW_<X>
 hosts:
-  - { vlan: personal, ip: 2, name: bfiola-desktop, mac: C8:7F:54:6C:10:46, dns: true }
+  - { vlan: personal, ip: 2, name: bfiola-desktop, mac: C8:7F:54:6C:10:46, dns: [dev] }
   - { vlan: iot, ip: 2, name: projector, mac: D4:0A:DC:DB:A9:0E, allow: [wan, intranet] }
   - { vlan: iot, ip: 3, name: "sonos (play right)", mac: 80:4A:F2:B2:19:E2, allow: [wan, intranet] }
   - { vlan: iot, ip: 4, name: "sonos (play left)", mac: 80:4A:F2:B2:19:64, allow: [wan, intranet] }
   - { vlan: iot, ip: 5, name: "yoto player", mac: EC:E3:34:8C:F5:58, allow: [wan] }
   - { vlan: iot, ip: 6, name: "sonos (bedroom-2 right)", mac: F8:5C:24:40:2F:4A, allow: [wan, intranet] }
   - { vlan: iot, ip: 7, name: "sonos (bedroom-2 left)", mac: F8:5C:24:40:34:98, allow: [wan, intranet] }
-  - { vlan: iot, ip: 8, name: 3d-printer, mac: A0:85:E3:E9:43:78, dns: true }
-  - { vlan: iot, ip: 9, name: printer, mac: 00:68:EB:75:E3:B8, dns: true }
-  - { vlan: iot, ip: 10, name: front-yard.camera, mac: 24:48:45:4D:1C:00, dns: true }
-  - { vlan: iot, ip: 11, name: garage.camera, mac: 24:48:45:4D:1B:C2, dns: true }
-  - { vlan: iot, ip: 12, name: porch.camera, mac: 54:8C:81:DE:3D:C8, dns: true }
-  - { vlan: iot, ip: 13, name: doorbell.camera, mac: EC:71:DB:2F:D2:68, dns: true }
-  - { vlan: iot, ip: 14, name: bedroom-2.assistant, mac: 08:38:E6:35:C2:CE, dns: true, allow: [wan, intranet] }
-  - { vlan: infrastructure, ip: 2, name: husky.cluster, mac: F8:75:A4:FE:1F:E9, dns: true, allow: [wan], bgp: true }
-  - { vlan: infrastructure, ip: 3, name: chihuahua.cluster, mac: 88:A4:C2:A0:B5:BB, dns: true, allow: [wan], bgp: true }
-  - { vlan: infrastructure, ip: 4, name: malamute.cluster, mac: 00:2B:67:D6:40:6B, dns: true, allow: [wan], bgp: true }
-  - { vlan: infrastructure, ip: 5, name: samoyed.cluster, mac: 38:F3:AB:E0:C5:DD, dns: true, allow: [wan], bgp: true }
-  - { vlan: infrastructure, ip: 6, name: shiba.cluster, mac: 38:05:25:34:71:80, dns: true, allow: [wan], bgp: true }
-  - { vlan: infrastructure, ip: 7, name: nas, mac: 6C:1F:F7:29:D5:E6, dns: true }
-  - { vlan: infrastructure, ip: 8, name: registry, mac: 02:00:00:00:00:08, dns: true }
-  - { vlan: management, ip: 2, name: core.switch, mac: F4:1E:57:F8:8F:89, dns: true }
-  - { vlan: management, ip: 3, name: cluster.switch, mac: F4:1E:57:F8:96:77, dns: true }
-  - { vlan: management, ip: 4, name: office.ap, mac: 94:83:C4:AB:04:1F, dns: true }
-  - { vlan: management, ip: 5, name: bedroom-2.ap, mac: 94:83:C4:AB:06:68, dns: true }
-  - { vlan: management, ip: 6, name: living-room.ap, mac: 94:83:C4:AA:F9:1B, dns: true }
+  - { vlan: iot, ip: 8, name: 3d-printer, mac: A0:85:E3:E9:43:78, dns: [dev] }
+  - { vlan: iot, ip: 9, name: printer, mac: 00:68:EB:75:E3:B8, dns: [dev] }
+  - { vlan: iot, ip: 10, name: front-yard.camera, mac: 24:48:45:4D:1C:00, dns: [dev] }
+  - { vlan: iot, ip: 11, name: garage.camera, mac: 24:48:45:4D:1B:C2, dns: [dev] }
+  - { vlan: iot, ip: 12, name: porch.camera, mac: 54:8C:81:DE:3D:C8, dns: [dev] }
+  - { vlan: iot, ip: 13, name: doorbell.camera, mac: EC:71:DB:2F:D2:68, dns: [dev] }
+  - { vlan: iot, ip: 14, name: bedroom-2.assistant, mac: 08:38:E6:35:C2:CE, dns: [dev], allow: [wan, intranet] }
+  - { vlan: infrastructure, ip: 2, name: husky.cluster, mac: F8:75:A4:FE:1F:E9, dns: [dev], allow: [wan], bgp: true }
+  - { vlan: infrastructure, ip: 3, name: chihuahua.cluster, mac: 88:A4:C2:A0:B5:BB, dns: [dev], allow: [wan], bgp: true }
+  - { vlan: infrastructure, ip: 4, name: malamute.cluster, mac: 00:2B:67:D6:40:6B, dns: [dev], allow: [wan], bgp: true }
+  - { vlan: infrastructure, ip: 5, name: samoyed.cluster, mac: 38:F3:AB:E0:C5:DD, dns: [dev], allow: [wan], bgp: true }
+  - { vlan: infrastructure, ip: 6, name: shiba.cluster, mac: 38:05:25:34:71:80, dns: [dev], allow: [wan], bgp: true }
+  - { vlan: infrastructure, ip: 7, name: nas, mac: 6C:1F:F7:29:D5:E6, dns: [dev] }
+  - { vlan: infrastructure, ip: 8, name: registry, mac: 02:00:00:00:00:08, dns: [dev] }
+  - { vlan: management, ip: 2, name: core.switch, mac: F4:1E:57:F8:8F:89, dns: [dev, lan] }
+  - { vlan: management, ip: 3, name: cluster.switch, mac: F4:1E:57:F8:96:77, dns: [dev, lan] }
+  - { vlan: management, ip: 4, name: office.ap, mac: 94:83:C4:AB:04:1F, dns: [dev] }
+  - { vlan: management, ip: 5, name: bedroom-2.ap, mac: 94:83:C4:AB:06:68, dns: [dev] }
+  - { vlan: management, ip: 6, name: living-room.ap, mac: 94:83:C4:AA:F9:1B, dns: [dev] }
 
 devices:
   router: { profile: routeros, script: router.rsc }

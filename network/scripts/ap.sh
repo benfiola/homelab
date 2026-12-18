@@ -74,3 +74,6 @@ set wireless.radio1.cell_density='0'
 EOF
 
 uci commit
+
+# install the access point's certificate, for its web interface
+{{ ap.certificate }}

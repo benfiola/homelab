@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { align, run } from "./lib/cli.ts";
 import {
   applyConfig,
+  defaultCerts,
   listOutputs,
   renderNetwork,
 } from "./lib/network/config.ts";
@@ -39,6 +40,12 @@ const secrets = () =>
     "--secrets <file>",
     "the network secrets, a yaml file (default: ~/.homelab/network.yaml, if there is one)",
   ).env("NETWORK_SECRETS");
+
+const certs = () =>
+  new Option(
+    "--certs <dir>",
+    "the devices' certificates, a directory for each (see `just certs sign`)",
+  ).default(defaultCerts);
 
 const user = () =>
   new Option(
@@ -76,12 +83,16 @@ program
   .argument("[file...]", "only these files")
   .addOption(dir())
   .addOption(secrets())
+  .addOption(certs())
   .option("--out <dir>", "where to write; replaced on every run", "out/network")
   .action(
-    (files: string[], o: { dir: string; secrets?: string; out: string }) => {
+    (
+      files: string[],
+      o: { dir: string; secrets?: string; certs: string; out: string },
+    ) => {
       const given = readSecrets(o.secrets);
       const rendered = withHint(given, () =>
-        renderNetwork(o.dir, given ?? {}, files),
+        renderNetwork(o.dir, given ?? {}, files, o.certs),
       );
       rmSync(o.out, { recursive: true, force: true });
       mkdirSync(o.out, { recursive: true });
@@ -100,6 +111,7 @@ program
   .argument("<file>", "the device's file (see `list`)")
   .addOption(dir())
   .addOption(secrets())
+  .addOption(certs())
   .requiredOption(
     "--address <host>",
     "the device; devices are at 192.168.1.1 after a factory reset",
@@ -117,6 +129,7 @@ program
       o: {
         dir: string;
         secrets?: string;
+        certs: string;
         address: string;
         user?: string;
         password?: string;
@@ -125,7 +138,7 @@ program
       },
     ) => {
       const given = readSecrets(o.secrets);
-      const output = listOutputs(o.dir, given ?? {}).find(
+      const output = listOutputs(o.dir, given ?? {}, o.certs).find(
         (x) => x.file === file,
       );
       if (!output) {

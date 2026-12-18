@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { parse } from "yaml";
@@ -30,6 +37,126 @@ describe("listOutputs", () => {
         ["wireguard.laptop-servers.conf", "wireguard"],
         ["wireguard.phone.conf", "wireguard"],
       ],
+    );
+  });
+});
+
+describe("the router's certificate", () => {
+  // the fixture's router script, with the certificate asked for
+  const withCertificate = () =>
+    workspace(
+      {
+        ...files,
+        "scripts/router.rsc":
+          files["scripts/router.rsc"] + "{{ router.certificate }}\n",
+      },
+      dirs,
+    );
+
+  const certs = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "network-certs-"));
+    dirs.push(dir);
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    return dir;
+  };
+
+  test("is written to files, imported and given to the web interface", () => {
+    const dir = certs({
+      "router/tls.crt":
+        "-----BEGIN CERTIFICATE-----\nAB$C\n-----END CERTIFICATE-----\n",
+      "router/tls.key": 'KEY "quoted" \\ \n',
+    });
+    const lines = renderNetwork(
+      withCertificate(),
+      secrets,
+      ["router.rsc"],
+      dir,
+    )["router.rsc"].split("\n");
+    const at = lines.findIndex((l) => l.startsWith("/file/add name=tls.crt"));
+    assert.deepEqual(lines.slice(at, at + 6), [
+      '/file/add name=tls.crt contents="-----BEGIN CERTIFICATE-----\\nAB\\$C\\n-----END CERTIFICATE-----\\n"',
+      '/file/add name=tls.key contents="KEY \\"quoted\\" \\\\ \\n"',
+      '/certificate/import file-name=tls.crt passphrase=""',
+      '/certificate/import file-name=tls.key passphrase=""',
+      '/certificate/set [find where name="tls.crt_0"] name=router-tls',
+      "/ip/service/set www-ssl certificate=router-tls disabled=no",
+    ]);
+  });
+
+  test("is signed first", () => {
+    assert.throws(
+      () =>
+        renderNetwork(withCertificate(), secrets, ["router.rsc"], certs({})),
+      /router: no certificate at .*router\/tls\.crt \(run `just certs sign router`\)/,
+    );
+  });
+
+  test("is not needed by a script that doesn't ask for it", () => {
+    assert.doesNotThrow(() =>
+      renderNetwork(dir(), secrets, ["router.rsc"], certs({})),
+    );
+  });
+});
+
+describe("an access point's certificate", () => {
+  const withCertificate = () =>
+    workspace(
+      {
+        ...files,
+        "scripts/ap.sh": files["scripts/ap.sh"] + "{{ ap.certificate }}\n",
+      },
+      dirs,
+    );
+
+  const certs = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "network-certs-"));
+    dirs.push(dir);
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    return dir;
+  };
+
+  test("is written where the web server reads it, the key kept to its owner", () => {
+    const dir = certs({
+      "ap.one/tls.crt":
+        "-----BEGIN CERTIFICATE-----\nAB$C\n-----END CERTIFICATE-----\n",
+      "ap.one/tls.key":
+        "-----BEGIN PRIVATE KEY-----\nXY\n-----END PRIVATE KEY-----\n",
+    });
+    const text = renderNetwork(withCertificate(), secrets, ["ap.one.sh"], dir)[
+      "ap.one.sh"
+    ];
+    assert.ok(
+      text.endsWith(
+        [
+          "touch /etc/uhttpd.key",
+          "chmod 600 /etc/uhttpd.key",
+          "cat > /etc/uhttpd.crt <<'CERT_EOF'",
+          "-----BEGIN CERTIFICATE-----",
+          "AB$C",
+          "-----END CERTIFICATE-----",
+          "CERT_EOF",
+          "cat > /etc/uhttpd.key <<'CERT_EOF'",
+          "-----BEGIN PRIVATE KEY-----",
+          "XY",
+          "-----END PRIVATE KEY-----",
+          "CERT_EOF",
+          "",
+        ].join("\n"),
+      ),
+      text,
+    );
+  });
+
+  test("is signed first", () => {
+    assert.throws(
+      () => renderNetwork(withCertificate(), secrets, ["ap.one.sh"], certs({})),
+      /ap\.one: no certificate at .*ap\.one\/tls\.crt \(run `just certs sign ap\.one`\)/,
     );
   });
 });
@@ -202,6 +329,11 @@ describe("the router", () => {
     );
     has("/ip/dns/static/add name=desk.example.test address=10.0.8.2 ttl=10m");
     assert.ok(!lines.some((l) => l.includes("name=tv.example.test")));
+  });
+
+  test("a host that asks is also found under .lan", () => {
+    has("/ip/dns/static/add name=desk.example.lan address=10.0.8.2 ttl=10m");
+    assert.ok(!lines.some((l) => l.includes("name=node.cluster.example.lan")));
   });
 
   test("leases follow the order of the vlans", () => {
@@ -434,12 +566,28 @@ describe("a switch", () => {
 // that doesn't exist fails here, not when the configuration is next applied to a device
 describe("network/", () => {
   const real = join(import.meta.dirname, "../../../network");
+  // a certificate for each device that has one, as `just certs sign` would write
+  const certs = mkdtempSync(join(tmpdir(), "network-certs-"));
+  dirs.push(certs);
+  for (const device of [
+    "router",
+    "office.ap",
+    "living-room.ap",
+    "bedroom-2.ap",
+  ]) {
+    mkdirSync(join(certs, device));
+    writeFileSync(join(certs, device, "tls.crt"), `<${device} certificate>\n`);
+    writeFileSync(join(certs, device, "tls.key"), `<${device} key>\n`);
+  }
   const everything = (() => {
     // every secret the real configuration reaches for, found by rendering until nothing is missing
     const found: Record<string, any> = {};
     for (let i = 0; i < 400; i++) {
       try {
-        return { secrets: found, rendered: renderNetwork(real, found) };
+        return {
+          secrets: found,
+          rendered: renderNetwork(real, found, [], certs),
+        };
       } catch (e: any) {
         const m = /'secrets\.([\w.]+)' is not defined/.exec(e.message);
         if (!m) throw e;

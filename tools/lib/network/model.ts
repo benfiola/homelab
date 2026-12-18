@@ -37,7 +37,8 @@ export interface Host {
   vlan: string;
   address: string;
   mac: string;
-  dns: boolean;
+  // the domains it has a dns record in, e.g. fiola.dev: <name>.<domain>
+  dns: string[];
   allow: string[];
   bgp: boolean;
 }
@@ -82,6 +83,7 @@ export const channels = {
 };
 
 export interface Model {
+  // the primary domain, e.g. fiola.dev: the first of the suffixes, on the name
   domain: string;
   resolver: string;
   vlans: Vlan[];
@@ -132,7 +134,14 @@ const port = z.preprocess(
 );
 
 const schema = z.strictObject({
-  domain: z.string(),
+  // the name the domains share, and what follows it: fiola, and [dev, lan] for fiola.dev and fiola.lan
+  domain: z.string().regex(/^[a-z0-9-]+$/, "not a single name, like 'example'"),
+  suffixes: z
+    .array(z.string())
+    .min(1)
+    .refine((suffixes) => new Set(suffixes).size === suffixes.length, {
+      message: "a suffix twice",
+    }),
   resolver: address,
   vlans: z.record(
     z.string(),
@@ -165,7 +174,12 @@ const schema = z.strictObject({
       ip: octet,
       name: z.string(),
       mac,
-      dns: z.boolean().default(false),
+      dns: z
+        .array(z.string())
+        .default([])
+        .refine((zones) => new Set(zones).size === zones.length, {
+          message: "a suffix twice",
+        }),
       allow: z.array(z.string()).default([]),
       bgp: z.boolean().default(false),
     }),
@@ -268,7 +282,14 @@ export const loadModel = (dir: string): Model => {
       vlan: net.name,
       address: net.subnet.host(h.ip),
       mac: h.mac,
-      dns: h.dns,
+      dns: h.dns.map((suffix) => {
+        if (!raw.suffixes.includes(suffix)) {
+          throw new Error(
+            `${at("hosts")}[${i}]: no suffix '${suffix}' (have: ${raw.suffixes.join(", ")})`,
+          );
+        }
+        return `${raw.domain}.${suffix}`;
+      }),
       allow: h.allow,
       bgp: h.bgp,
     };
@@ -333,7 +354,7 @@ export const loadModel = (dir: string): Model => {
   });
 
   return {
-    domain: raw.domain,
+    domain: `${raw.domain}.${raw.suffixes[0]}`,
     resolver: raw.resolver,
     vlans,
     gateways,

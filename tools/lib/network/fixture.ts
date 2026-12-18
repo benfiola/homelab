@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 // a small network that has one of everything, for tests to render
 export const files: Record<string, string> = {
   "network.yaml": `
-domain: example.test
+domain: example
+suffixes: [test, lan]
 resolver: 10.0.88.1
 vlans:
   home: { id: 8, subnet: 10.0.8.0/24, wifi: { ssid: home-net, security: sae } }
@@ -21,9 +22,9 @@ clients:
   laptop: { home: 2, servers: 2 }
   phone: { home: 3 }
 hosts:
-  - { vlan: home, ip: 2, name: desk, mac: AA:BB:CC:DD:EE:01, dns: true }
+  - { vlan: home, ip: 2, name: desk, mac: AA:BB:CC:DD:EE:01, dns: [test, lan] }
   - { vlan: iot, ip: 2, name: tv, mac: AA:BB:CC:DD:EE:02, allow: [wan, intranet] }
-  - { vlan: servers, ip: 2, name: node.cluster, mac: AA:BB:CC:DD:EE:03, dns: true, allow: [wan], bgp: true }
+  - { vlan: servers, ip: 2, name: node.cluster, mac: AA:BB:CC:DD:EE:03, dns: [test], allow: [wan], bgp: true }
 devices:
   router: { profile: routeros, script: router.rsc }
   ap.one: { profile: openwrt, script: ap.sh, channels: { 5g: 36 } }

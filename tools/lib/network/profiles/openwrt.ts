@@ -1,6 +1,7 @@
 import { renderTemplate } from "../template.ts";
 import type { Device, Model } from "../model.ts";
 import {
+  deviceCertificate,
   readScript,
   secret,
   type Context,
@@ -15,6 +16,20 @@ const bands = [
   ["2g", "radio0"],
   ["5g", "radio1"],
 ] as const;
+
+// puts the access point's certificate and key where uhttpd, its web server, reads them. the key file is
+// made private while it is empty (openwrt's busybox has no `install`)
+const certificate = (cert: string, key: string) =>
+  [
+    "touch /etc/uhttpd.key",
+    "chmod 600 /etc/uhttpd.key",
+    "cat > /etc/uhttpd.crt <<'CERT_EOF'",
+    cert.trimEnd(),
+    "CERT_EOF",
+    "cat > /etc/uhttpd.key <<'CERT_EOF'",
+    key.trimEnd(),
+    "CERT_EOF",
+  ].join("\n");
 
 // the parts of an access point's script that follow from the vlans and the device
 const blocks = (
@@ -79,6 +94,11 @@ const blocks = (
         }),
       )
       .join("\n"),
+    // read when the script asks for it
+    get certificate() {
+      const { cert, key } = deviceCertificate(device, ctx);
+      return certificate(cert, key);
+    },
   };
 };
 

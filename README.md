@@ -305,6 +305,8 @@ The router, access points and switches are factory-reset, then configured from s
 
 Write every device's file (or only those you name) to `out/network`, replacing what is there. The secrets come from `~/.homelab/network.yaml`, and end up in the files, so `out/` is git-ignored.
 
+The router and the access points get a certificate for their web interface, which `just certs sign` writes to `out/certs`: sign before rendering.
+
 ```sh
 just network list
 just network render
@@ -313,10 +315,10 @@ just network render router.rsc
 
 ### Add a host
 
-A host is a DHCP reservation, and optionally a DNS record, firewall allowances and a BGP peer. Add it under `hosts:` in `network/network.yaml`, then apply the router.
+A host is a DHCP reservation, and optionally DNS records (`dns: [dev, lan]` for `<name>.fiola.dev` and `<name>.fiola.lan`), firewall allowances and a BGP peer. Add it under `hosts:` in `network/network.yaml`, then apply the router.
 
 ```yaml
-- { vlan: iot, ip: 15, name: new-camera, mac: AA:BB:CC:DD:EE:FF, dns: true }
+- { vlan: iot, ip: 15, name: new-camera, mac: AA:BB:CC:DD:EE:FF, dns: [dev] }
 ```
 
 ### Apply to the router

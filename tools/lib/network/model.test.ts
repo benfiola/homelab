@@ -91,10 +91,14 @@ describe("loadModel refuses", () => {
 
   test("a key it doesn't know", () => {
     fails(
-      "domain: example.test",
-      "domain: example.test\nspeed: 1",
+      "domain: example\n",
+      "domain: example\nspeed: 1\n",
       /Unrecognized key: "speed"/,
     );
+  });
+
+  test("a domain that is more than a name", () => {
+    fails("domain: example\n", "domain: example.test\n", /not a single name/);
   });
 
   test("a vlan that isn't there", () => {
@@ -121,6 +125,22 @@ describe("loadModel refuses", () => {
 
   test("a subnet that is not a network", () => {
     fails("subnet: 10.0.8.0/24", "subnet: 10.0.8.1/24", /host bits set/);
+  });
+
+  test("a dns name it doesn't know", () => {
+    fails(
+      "dns: [test, lan] }",
+      "dns: [test, nope] }",
+      /hosts\[0\]: no suffix 'nope' \(have: test, lan\)/,
+    );
+  });
+
+  test("the same dns name twice", () => {
+    fails("dns: [test, lan] }", "dns: [test, test] }", /a suffix twice/);
+  });
+
+  test("dns that is a yes or a no", () => {
+    fails("dns: [test, lan] }", "dns: true }", /expected array/);
   });
 
   test("a mac address that isn't one", () => {

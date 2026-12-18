@@ -1,8 +1,9 @@
 import { withTempFile } from "../../exec.ts";
 import { renderTemplate } from "../template.ts";
-import type { Client, Model } from "../model.ts";
+import type { Client, Device, Model } from "../model.ts";
 import {
   camel,
+  deviceCertificate,
   readScript,
   secret,
   type Context,
@@ -19,8 +20,25 @@ const upper = (s: string) => s.toUpperCase();
 const reset =
   "/system/reset-configuration no-defaults=yes run-after-reset=script.rsc";
 
+// a string of a script: what it treats specially (a backslash, a quote, a dollar sign, a newline) is
+// escaped
+const quoted = (text: string) =>
+  `"${text.replace(/[\\"$]/g, (c) => `\\${c}`).replace(/\n/g, "\\n")}"`;
+
+// puts the router's certificate and key in place: they are files, until imported (which removes
+// them). a router that has been reset has no other certificate, so this one is named for its file
+const certificate = (cert: string, key: string) =>
+  [
+    `/file/add name=tls.crt contents=${quoted(cert)}`,
+    `/file/add name=tls.key contents=${quoted(key)}`,
+    '/certificate/import file-name=tls.crt passphrase=""',
+    '/certificate/import file-name=tls.key passphrase=""',
+    '/certificate/set [find where name="tls.crt_0"] name=router-tls',
+    "/ip/service/set www-ssl certificate=router-tls disabled=no",
+  ].join("\n");
+
 // the parts of the router's script that follow from the model
-const blocks = (model: Model, ctx: Context, origin: string) => {
+const blocks = (model: Model, ctx: Context, origin: string, device: Device) => {
   const wireguardOf = (vlan: string) =>
     model.wireguard.find((w) => w.name === vlan);
   const hosts = [...model.hosts].sort(
@@ -107,10 +125,11 @@ const blocks = (model: Model, ctx: Context, origin: string) => {
       )
       .join("\n"),
     dns: hosts
-      .filter((h) => h.dns)
-      .map(
-        (h) =>
-          `/ip/dns/static/add name=${h.name}.${model.domain} address=${h.address} ttl=10m`,
+      .flatMap((h) =>
+        h.dns.map(
+          (domain) =>
+            `/ip/dns/static/add name=${h.name}.${domain} address=${h.address} ttl=10m`,
+        ),
       )
       .join("\n"),
     bgpConnections: hosts
@@ -134,6 +153,11 @@ const blocks = (model: Model, ctx: Context, origin: string) => {
           `/ip/firewall/address-list/add list=INFRASTRUCTURE_INGRESS_${upper(g.vlan)} address=${g.address}/32 comment="cluster gateway (${g.vlan})"`,
       )
       .join("\n"),
+    // read when the script asks for it, as only the router has a certificate to need
+    get certificate() {
+      const { cert, key } = deviceCertificate(device, ctx);
+      return certificate(cert, key);
+    },
   };
 };
 
@@ -148,7 +172,7 @@ export const routeros: Profile = {
         secrets: ctx.secrets,
         device: { name: device.name },
         domain: ctx.model.domain,
-        router: blocks(ctx.model, ctx, origin),
+        router: blocks(ctx.model, ctx, origin, device),
       },
       origin,
     );
