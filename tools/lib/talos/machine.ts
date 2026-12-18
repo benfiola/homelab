@@ -1,4 +1,3 @@
-import { internalGateways } from "../k8s/gateway.ts";
 import type { Node, Profile, Talos } from "./config.ts";
 
 type Obj = Record<string, any>;
@@ -100,22 +99,12 @@ export const nodeDocuments = (node: Node, profile: Profile): Obj[] => [
   ...volumes(profile),
 ];
 
-// the hosts every node resolves itself: what internal gateways serve. cilium translates their
-// addresses on the node (nothing routes them), but dns knows nothing of them
-export const hostDocuments = (): Obj[] =>
-  Object.values(internalGateways).map(({ ip, hostnames }) => ({
-    apiVersion: "v1alpha1",
-    kind: "StaticHostConfig",
-    name: ip,
-    hostnames,
-  }));
-
 // a node's machine configuration, as documents, each merged over the ones before it:
 //   1. what `talosctl gen config` generates for its role
 //   2. config/all/, what every node gets
 //   3. config/role/<role>/, its role's
 //   4. config/profile/<profile>/, its profile's
-//   5. what is derived from the node: its address, its name, its internal hosts and volumes for its profile's disks
+//   5. what is derived from the node: its address, its name, and volumes for its profile's disks
 export const machineConfig = (
   talos: Talos,
   node: Node,
@@ -127,7 +116,6 @@ export const machineConfig = (
     talos.config.all,
     talos.config.role[node.role],
     talos.config.profile[node.profile] ?? [],
-    hostDocuments(),
     nodeDocuments(node, profile),
   );
 };

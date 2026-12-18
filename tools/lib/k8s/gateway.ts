@@ -3,7 +3,7 @@ import { compact } from "../object.ts";
 type Obj = Record<string, any>;
 
 // ingress: one gateway per vlan. every route is exposed through a ListenerSet attached
-// to the gateway; https routes get a certificate from the 'cloudflare' cluster issuer.
+// to the gateway; https routes get a certificate from the 'letsencrypt' cluster issuer.
 export const gateways = [
   "family",
   "personal",
@@ -188,7 +188,7 @@ const listenerSet = (opts: {
     metadata: {
       name,
       annotations: https
-        ? { "cert-manager.io/cluster-issuer": "cloudflare" }
+        ? { "cert-manager.io/cluster-issuer": "letsencrypt" }
         : undefined,
     },
     spec: {

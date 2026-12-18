@@ -37,6 +37,7 @@
                 kustomize
                 nixfmt
                 nodejs_24
+                openssl
                 prettier
                 rclone
                 renovate

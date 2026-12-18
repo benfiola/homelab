@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Profile, Node, Talos } from "./config.ts";
-import { internalGateways } from "../k8s/gateway.ts";
 import {
-  hostDocuments,
   machineConfig,
   merge,
   mergeDocuments,
@@ -81,29 +79,6 @@ describe("nodeDocuments", () => {
 
   test("the disk talos installs to gets no volume", () => {
     assert.ok(!nodeDocuments(node, profile).some((d) => d.name === "SYSTEM"));
-  });
-});
-
-describe("hostDocuments", () => {
-  test("names every internal gateway's hostnames at its address", () => {
-    const docs = hostDocuments();
-    assert.equal(docs.length, Object.keys(internalGateways).length);
-    for (const { ip, hostnames } of Object.values(internalGateways)) {
-      assert.deepEqual(
-        docs.find((d) => d.name === ip),
-        {
-          apiVersion: "v1alpha1",
-          kind: "StaticHostConfig",
-          name: ip,
-          hostnames,
-        },
-      );
-    }
-  });
-
-  test("every node gets them", () => {
-    const docs = machineConfig(talos, node, []);
-    assert.ok(docs.some((d) => d.kind === "StaticHostConfig"));
   });
 });
 

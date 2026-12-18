@@ -68,15 +68,15 @@ export const app: AppFunction = async (h) => {
 
   const artifactVolumes = [
     // package registry store.  can attach retention policies.
-    { name: "packages", path: "/data/packages", size: "50Gi" },
+    { name: "packages", path: "/data/packages", size: "1Gi" },
     // workflow artifact space. can expire.
     {
       name: "actions-artifacts",
       path: "/data/actions_artifacts",
-      size: "20Gi",
+      size: "1Gi",
     },
     // content attached to releases. no retention policy or expiry.
-    { name: "attachments", path: "/data/attachments", size: "5Gi" },
+    { name: "attachments", path: "/data/attachments", size: "1Gi" },
   ].map((volume) => ({
     ...volume,
     pvc: ns.pvc(volume.name, { size: volume.size, storageClass: "replicated" }),
@@ -223,7 +223,6 @@ export const network: NetworkFunction = (n) => {
   );
 
   internal.to(forgejo, tcp(2222, 3000));
-  n.nodes.to(internal, tcp(10443));
 
   forgejo.to(n.ref("postgresql"), tcp(5432));
   forgejo.to(n.ref("postfix"), tcp(587));

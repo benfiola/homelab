@@ -35,7 +35,7 @@ export const app: AppFunction = async (h) => {
     apiVersion: "cert-manager.io/v1",
     kind: "ClusterIssuer",
     metadata: {
-      name: "cloudflare",
+      name: "letsencrypt",
     },
     spec: {
       acme: {

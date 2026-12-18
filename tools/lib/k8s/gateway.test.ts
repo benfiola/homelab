@@ -61,7 +61,7 @@ describe("HttpRoute", () => {
     ]);
     assert.equal(
       listeners.metadata.annotations["cert-manager.io/cluster-issuer"],
-      "cloudflare",
+      "letsencrypt",
     );
   });
 
