@@ -62,6 +62,7 @@ hosts:
   - { vlan: infrastructure, ip: 5, name: samoyed.cluster, mac: 38:F3:AB:E0:C5:DD, dns: true, allow: [wan], bgp: true }
   - { vlan: infrastructure, ip: 6, name: shiba.cluster, mac: 38:05:25:34:71:80, dns: true, allow: [wan], bgp: true }
   - { vlan: infrastructure, ip: 7, name: nas, mac: 6C:1F:F7:29:D5:E6, dns: true }
+  - { vlan: infrastructure, ip: 8, name: registry, mac: 02:00:00:00:00:08, dns: true }
   - { vlan: management, ip: 2, name: core.switch, mac: F4:1E:57:F8:8F:89, dns: true }
   - { vlan: management, ip: 3, name: cluster.switch, mac: F4:1E:57:F8:96:77, dns: true }
   - { vlan: management, ip: 4, name: office.ap, mac: 94:83:C4:AB:04:1F, dns: true }
