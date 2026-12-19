@@ -117,7 +117,8 @@ export const network: NetworkFunction = (n) => {
   sourceController
     .to(n.kubeApiServer, tcp(6443))
     .to(notificationController, tcp(9090))
-    .to(dns("github.com"), tcp(22));
+    .to(dns("github.com"), tcp(22))
+    .to(n.ref("gateway-forgejo"), tcp(10022));
   n.host.to(sourceController, tcp(9090, 9440));
   n.ref("prometheus").to(sourceController, tcp(8080));
 };
