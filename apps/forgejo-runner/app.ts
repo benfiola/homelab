@@ -19,8 +19,8 @@ export const app: AppFunction = (h) => {
     cache: "/cache",
     dockerDevice: "/dev/docker-disk",
     ca: "/ca",
+    registry: "/certs/registry",
   };
-  // the registry that jobs push to and pull from, whose certificate the homelab CA signs
   const registry = "registry.fiola.dev";
 
   const ns = h.namespace({ privileged: true });
@@ -76,6 +76,7 @@ export const app: AppFunction = (h) => {
           JOB_IMAGE: "ghcr.io/benfiola/homelab-images/runner:1.0.2",
           CAPACITY: String(capacity),
           NIX_VOLUME: nixVolume,
+          SHARED_DIR: paths.registry,
           DOCKER_HOST: "tcp://localhost:2376",
           DOCKER_TLS_VERIFY: "1",
           DOCKER_CERT_PATH: "/certs/client",
@@ -100,6 +101,7 @@ export const app: AppFunction = (h) => {
           DOCKER_TLS_CERTDIR: "/certs",
           CA_FILE: `${paths.ca}/ca.crt`,
           REGISTRY: registry,
+          SHARED_DIR: paths.registry,
         },
         resources: {
           requests: { cpu: "2", memory: "4Gi" },

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}" "${CACHE_DIR:?}" "${JOB_IMAGE:?}" "${CAPACITY:?}" "${NIX_VOLUME:?}"
+: "${SECRET_FILE:?}" "${SERVER_URL:?}" "${CONFIG_FILE:?}" "${CACHE_DIR:?}" "${JOB_IMAGE:?}" "${CAPACITY:?}" "${NIX_VOLUME:?}" "${SHARED_DIR:?}"
 
 secret="$(cat "${SECRET_FILE}")"
 uuid="$(printf %.16s "${secret}" | od -An -tx1 | tr -d ' \n' |
@@ -26,9 +26,11 @@ server:
       token: ${secret}
 container:
   network: host
-  options: -v /certs/client:/certs/client -v ${NIX_VOLUME}:/nix
+  options: -v /certs/client:/certs/client -v ${SHARED_DIR}:${SHARED_DIR}:ro -v ${SHARED_DIR}/buildkitd.default.toml:/root/.docker/buildx/buildkitd.default.toml:ro -v ${NIX_VOLUME}:/nix
   valid_volumes:
     - /certs/client
+    - ${SHARED_DIR}
+    - ${SHARED_DIR}/buildkitd.default.toml
     - ${NIX_VOLUME}
 EOF
 
