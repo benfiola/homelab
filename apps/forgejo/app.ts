@@ -11,7 +11,7 @@ export const app: AppFunction = async (h) => {
   const [host] = internalGatewayHostnames("forgejo");
   const database = "forgejo-db";
   const runners = ["runner"];
-  const users = ["bot", "flux", "renovate"];
+  const users = ["bot", "renovate"];
 
   const ns = h.namespace();
 
