@@ -107,6 +107,8 @@ export const zotConfig = (users: Users, o: ConfigOptions = {}) => ({
   http: {
     address: "0.0.0.0",
     port: "5000",
+    readTimeout: "1h",
+    writeTimeout: "1h",
     tls: { cert: `${dir}/tls.crt`, key: `${dir}/tls.key` },
     auth: { htpasswd: { path: `${dir}/htpasswd` } },
     accessControl: accessControl(users),

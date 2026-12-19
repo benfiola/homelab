@@ -7,4 +7,5 @@
 export const users: Record<string, string | string[]> = {
   "homelab-images": "homelab",
   "gamekube-gamkeube": "gamekube",
+  bfiola: "homelab",
 };

@@ -39,6 +39,11 @@ describe("config", () => {
     assert.equal(config.storage.rootDirectory, "/var/lib/registry");
   });
 
+  test("gives a big upload longer than zot's minute", () => {
+    assert.equal(config.http.readTimeout, "1h");
+    assert.equal(config.http.writeTimeout, "1h");
+  });
+
   test("lets anyone pull, and a user push under its path only", () => {
     const repositories = config.http.accessControl.repositories;
     const read = { defaultPolicy: ["read"], anonymousPolicy: ["read"] };

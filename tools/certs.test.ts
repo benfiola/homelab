@@ -80,6 +80,7 @@ describe("the CA", () => {
   });
 });
 
+const day = 24 * 60 * 60 * 1000;
 const home = join(root, "home");
 const ca = join(home, "ca.yaml");
 const out = join(root, "out");
@@ -126,13 +127,33 @@ describe("cli", () => {
     assert.equal((await certs(["ca"])).code, 0);
     const result = await certs(["sign", "nas", "--out", out]);
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /^nas {2}nas\.fiola\.dev {2}2037-12-31/);
+    assert.match(
+      result.stdout,
+      /^nas {2}nas\.fiola\.dev {2}\d{4}-\d\d-\d\d \((799|800) days\)/,
+    );
     for (const file of ["tls.crt", "tls.key", "ca.crt"]) {
       assert.equal(existsSync(join(out, "nas", file)), true, file);
     }
     assert.equal(mode(join(out, "nas", "tls.key")), 0o600);
     assert.equal(mode(join(out, "nas")), 0o700);
     assert.equal(existsSync(join(out, "router")), false);
+  });
+
+  test("signs leaves that macOS accepts: 825 days at most", async () => {
+    assert.equal((await certs(["ca"])).code, 0);
+    assert.equal((await certs(["sign", "registry", "--out", out])).code, 0);
+    const text = await capture("openssl", [
+      "x509",
+      "-noout",
+      "-dates",
+      "-in",
+      join(out, "registry", "tls.crt"),
+    ]);
+    const [from, to] = [/notBefore=(.*)/, /notAfter=(.*)/].map((re) =>
+      new Date(re.exec(text)![1]).getTime(),
+    );
+    const days = (to - from) / day;
+    assert.ok(days > 790 && days <= 825, `${days} days`);
   });
 
   test("shows the CA's certificate", async () => {
@@ -149,7 +170,7 @@ describe("cli", () => {
     const result = await certs(["status", "--out", out]);
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /^ca {8,}2037-12-31/m);
-    assert.match(result.stdout, /^nas {7,}2037-12-31/m);
+    assert.match(result.stdout, /^nas {7,}\d{4}-\d\d-\d\d \((799|800) days\)/m);
     assert.match(result.stdout, /^router {2,}not signed/m);
   });
 

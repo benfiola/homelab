@@ -44,7 +44,7 @@ just secrets push talos
 
 ### Certificates
 
-`just certs` manages the homelab CA: one root that devices trust, which signs the certificates for hosts that can't get one from the cluster. The CA is a secret of its own, `ca` (`~/.homelab/ca.yaml`), which the cluster reads too.
+`just certs` manages the homelab CA: one root that devices trust, which signs the certificates for hosts that can't get one from the cluster. The CA is a secret of its own, `ca` (`~/.homelab/ca.yaml`), which the cluster reads too. The CA lasts to 2037, but the certificates it signs last 800 days, as macOS accepts no more than 825: sign and install them again before `just certs status` says they expire.
 
 ```sh
 just certs ca                  # make the CA (once), then: just secrets push ca

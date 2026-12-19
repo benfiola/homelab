@@ -10,7 +10,7 @@ import {
 import { join } from "node:path";
 import { Command, Option } from "commander";
 import { align, run } from "./lib/cli.ts";
-import { hosts } from "./lib/certs/hosts.ts";
+import { defaultDays, hosts, maxDays } from "./lib/certs/hosts.ts";
 import {
   createCa,
   expiry,
@@ -106,14 +106,20 @@ program
     const rows: string[][] = [];
     for (const name of names) {
       const host = hosts[name];
-      const until = host.days
-        ? new Date(Date.now() + host.days * day)
-        : caExpiry;
-      if (until > caExpiry) {
+      const days = host.days ?? defaultDays;
+      if (days > maxDays) {
+        throw new Error(
+          `${name}: ${days} days is more than macOS accepts of a certificate (${maxDays})`,
+        );
+      }
+      // the default stops at the CA's expiry; a number of days asked for may not pass it
+      const wanted = new Date(Date.now() + days * day);
+      if (host.days !== undefined && wanted > caExpiry) {
         throw new Error(
           `${name}: ${host.days} days is past the CA's expiry (${left(caExpiry)})`,
         );
       }
+      const until = wanted < caExpiry ? wanted : caExpiry;
       const leaf = await signLeaf(ca, host.sans, until);
       const dir = join(o.out, name);
       rmSync(dir, { recursive: true, force: true });
