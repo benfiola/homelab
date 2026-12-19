@@ -207,7 +207,7 @@ just build
 just bootstrap                      # crds, network policies, cilium, flux
 ```
 
-Flux is bootstrapped with the GitHub token in `~/.homelab/flux-git-token` unless `FLUX_GIT_TOKEN` is set. External Secrets is bootstrapped with the Bitwarden token `~/.homelab/eso-bws-token` unless `ESO_BWS_TOKEN` is set.
+Flux is bootstrapped from the manifests repository on Forgejo (`git.fiola.dev/homelab/manifests`), with the Forgejo token in `~/.homelab/flux-git-token` unless `FLUX_GIT_TOKEN` is set. The token needs `write:repository`, and is only used to run the bootstrap: Flux itself reads with a read-only deploy key. Forgejo runs in the cluster that Flux deploys, so a cluster with nothing in it has no Forgejo to read from. External Secrets is bootstrapped with the Bitwarden token `~/.homelab/eso-bws-token` unless `ESO_BWS_TOKEN` is set.
 
 `just bootstrap --dry-run` prints the steps without running them, and `--from <stage>` resumes after a failure.
 

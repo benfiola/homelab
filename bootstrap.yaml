@@ -47,10 +47,10 @@ stages:
       - command:
           - flux
           - bootstrap
-          - github
-          - --owner=${FLUX_OWNER:-benfiola}
-          - --personal
-          - --repository=${FLUX_REPOSITORY:-homelab-manifests}
+          - gitea
+          - --hostname=${FLUX_HOSTNAME:-git.fiola.dev}
+          - --owner=${FLUX_OWNER:-homelab}
+          - --repository=${FLUX_REPOSITORY:-manifests}
           - --branch=${FLUX_BRANCH:-main}
           - --network-policy=false
           - --path=./flux

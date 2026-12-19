@@ -207,8 +207,8 @@ const program = new Command()
       const token = fluxGitToken();
       if (token) {
         process.env.FLUX_GIT_TOKEN = token;
-        // the variable `flux bootstrap github` reads
-        process.env.GITHUB_TOKEN = token;
+        // the variable `flux bootstrap gitea` reads
+        process.env.GITEA_TOKEN = token;
       }
       const missingEnv = [...new Set(steps.flatMap((s) => s.requires))].filter(
         (n) => !process.env[n],

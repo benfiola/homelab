@@ -105,6 +105,10 @@ describe("bootstrap.yaml", () => {
     const steps = plan(real, { builtDir: "out", env: {} });
     const flux = steps.find((s) => s.command[0] === "flux")!;
     assert.ok(flux.command.includes("--branch=main"));
+    assert.deepEqual(flux.command.slice(0, 3), ["flux", "bootstrap", "gitea"]);
+    assert.ok(flux.command.includes("--hostname=git.fiola.dev"));
+    assert.ok(flux.command.includes("--owner=homelab"));
+    assert.ok(flux.command.includes("--repository=manifests"));
     assert.deepEqual(flux.requires, ["FLUX_GIT_TOKEN"]);
     assert.deepEqual(
       real.map((s) => s.name),
