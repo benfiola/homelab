@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { Command, Option } from "commander";
 import { run } from "./lib/cli.ts";
+import { caFile, caOption, readCa } from "./lib/secrets/ca.ts";
 import { secretsFile } from "./lib/secrets/local.ts";
 import { toYaml } from "./lib/yaml.ts";
 import { loadTalos, type Node, type Talos } from "./lib/talos/config.ts";
-import { machineConfig } from "./lib/talos/machine.ts";
+import { machineConfig, withCa } from "./lib/talos/machine.ts";
 import {
   applyConfig,
   createSchematic,
@@ -30,7 +31,12 @@ const pick = (talos: Talos, names: string[]): Node[] => {
 };
 
 // every node's configuration, by node name
-export const render = async (talos: Talos, nodes: Node[], secrets: string) => {
+export const render = async (
+  talos: Talos,
+  nodes: Node[],
+  secrets: string,
+  ca?: string,
+) => {
   const configs: Record<string, Record<string, any>[]> = {};
   await Promise.all(
     nodes.map(async (node) => {
@@ -40,7 +46,7 @@ export const render = async (talos: Talos, nodes: Node[], secrets: string) => {
         talos.profiles[node.profile],
         secrets,
       );
-      configs[node.name] = machineConfig(talos, node, generated);
+      configs[node.name] = withCa(machineConfig(talos, node, generated), ca);
     }),
   );
   return configs;
@@ -66,6 +72,9 @@ const bundle = (given: string | undefined): string => {
   return file;
 };
 
+// the CA's certificate, if this machine holds the CA (the key is never read into the configuration)
+const homelabCa = (o: { ca?: string }) => readCa(caFile(o))?.cert;
+
 const program = new Command()
   .name("talos")
   .description(
@@ -80,18 +89,24 @@ program
   .argument("[node...]", "the nodes (default: all enabled)")
   .addOption(dir())
   .addOption(secrets())
-  .action(async (names: string[], o: { dir: string; secrets?: string }) => {
-    const file = bundle(o.secrets);
-    const talos = loadTalos(o.dir);
-    const nodes = pick(talos, names);
-    const configs = await render(talos, nodes, file);
-    for (const node of nodes) {
-      if (nodes.length > 1) {
-        console.log(`# node: ${node.name}`);
+  .addOption(caOption())
+  .action(
+    async (
+      names: string[],
+      o: { dir: string; secrets?: string; ca?: string },
+    ) => {
+      const file = bundle(o.secrets);
+      const talos = loadTalos(o.dir);
+      const nodes = pick(talos, names);
+      const configs = await render(talos, nodes, file, homelabCa(o));
+      for (const node of nodes) {
+        if (nodes.length > 1) {
+          console.log(`# node: ${node.name}`);
+        }
+        console.log(toYaml(configs[node.name]));
       }
-      console.log(toYaml(configs[node.name]));
-    }
-  });
+    },
+  );
 
 program
   .command("apply")
@@ -99,6 +114,7 @@ program
   .argument("[node...]", "the nodes (default: all enabled)")
   .addOption(dir())
   .addOption(secrets())
+  .addOption(caOption())
   .option(
     "--insecure",
     "connect without authenticating, for nodes still in maintenance mode",
@@ -106,12 +122,12 @@ program
   .action(
     async (
       names: string[],
-      o: { dir: string; secrets?: string; insecure?: boolean },
+      o: { dir: string; secrets?: string; ca?: string; insecure?: boolean },
     ) => {
       const file = bundle(o.secrets);
       const talos = loadTalos(o.dir);
       const nodes = pick(talos, names);
-      const configs = await render(talos, nodes, file);
+      const configs = await render(talos, nodes, file, homelabCa(o));
       for (const node of nodes) {
         console.error(`applying configuration to ${node.name}...`);
         await applyConfig(node, configs[node.name], {

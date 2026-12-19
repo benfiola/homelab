@@ -6,6 +6,7 @@ import {
   merge,
   mergeDocuments,
   nodeDocuments,
+  withCa,
 } from "./machine.ts";
 
 const profile: Profile = {
@@ -264,5 +265,27 @@ describe("mergeDocuments", () => {
       merged.map((d) => d.name),
       ["a", "b", "c"],
     );
+  });
+});
+
+describe("withCa", () => {
+  const tls = {
+    apiVersion: "v1alpha1",
+    kind: "RegistryTLSConfig",
+    name: "r.x",
+  };
+
+  test("gives the CA to a registry that names none", () => {
+    assert.deepEqual(withCa([tls], "CERT\n"), [{ ...tls, ca: "CERT" }]);
+  });
+
+  test("leaves a registry that names its own, and other documents", () => {
+    const own = { ...tls, name: "o.x", ca: "OWN" };
+    const other = { kind: "HostnameConfig", hostname: "a" };
+    assert.deepEqual(withCa([own, other], undefined), [own, other]);
+  });
+
+  test("needs the CA if a registry trusts it", () => {
+    assert.throws(() => withCa([tls], undefined), /r\.x trusts the homelab CA/);
   });
 });

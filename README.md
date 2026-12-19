@@ -192,7 +192,7 @@ nix flake update
 
 ### Build a new cluster
 
-Image the nodes, apply their configuration, bootstrap the control plane, then bring up the apps. The cluster's secrets bundle is generated once: save it to Bitwarden before relying on it, as losing it means losing access to the cluster.
+Image the nodes, apply their configuration, bootstrap the control plane, then bring up the apps. Their configuration trusts the homelab CA for `registry.fiola.dev`, so `just secrets pull ca` first (the CA's certificate is added when the configuration is rendered). The cluster's secrets bundle is generated once: save it to Bitwarden before relying on it, as losing it means losing access to the cluster.
 
 ```sh
 just secrets login                                       # first, so ~/.homelab exists

@@ -99,6 +99,21 @@ export const nodeDocuments = (node: Node, profile: Profile): Obj[] => [
   ...volumes(profile),
 ];
 
+// the homelab CA's certificate, for the documents that trust it: a RegistryTLSConfig that names no
+// `ca` is for a registry the homelab CA signs for. the CA is a secret, so it isn't in the files
+export const withCa = (docs: Obj[], ca: string | undefined): Obj[] =>
+  docs.map((doc) => {
+    if (doc.kind !== "RegistryTLSConfig" || doc.ca !== undefined) {
+      return doc;
+    }
+    if (ca === undefined) {
+      throw new Error(
+        `the RegistryTLSConfig for ${doc.name} trusts the homelab CA: run \`just secrets pull ca\`, or give --ca <file>`,
+      );
+    }
+    return { ...doc, ca: ca.trim() };
+  });
+
 // a node's machine configuration, as documents, each merged over the ones before it:
 //   1. what `talosctl gen config` generates for its role
 //   2. config/all/, what every node gets

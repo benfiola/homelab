@@ -4,8 +4,11 @@
 // where the container sees the files this configuration names
 const dir = "/etc/zot";
 
-// where each user may push: the path of the repositories, as in `homelab/images`
-export type Users = Readonly<Record<string, string>>;
+// where each user may push: the path of the repositories, as in `homelab/images`, or several, or `*`
+// for every repository
+export type Users = Readonly<Record<string, string | readonly string[]>>;
+
+export const everything = "*";
 
 // a path is lowercase names between slashes, like a repository's
 const path =
@@ -20,27 +23,50 @@ interface Access {
 
 export const accessControl = (users: Users) => {
   const read = { defaultPolicy: ["read"], anonymousPolicy: ["read"] };
+  const push = ["read", "create", "update"];
   const paths = new Map<string, string[]>();
-  for (const [user, repo] of Object.entries(users)) {
-    if (!path.test(repo)) {
-      throw new Error(
-        `${user}: '${repo}' is not a repository path (like homelab/images)`,
-      );
+  for (const [user, given] of Object.entries(users)) {
+    const repos = typeof given === "string" ? [given] : given;
+    if (repos.length === 0) {
+      throw new Error(`${user} has no repository to push to`);
     }
-    paths.set(repo, [...(paths.get(repo) ?? []), user]);
+    for (const repo of new Set(repos)) {
+      if (repo !== everything && !path.test(repo)) {
+        throw new Error(
+          `${user}: '${repo}' is not a repository path (like homelab/images, or ${everything} for all)`,
+        );
+      }
+      paths.set(repo, [...(paths.get(repo) ?? []), user]);
+    }
   }
+  const all = paths.get(everything) ?? [];
+  // who may push to the repositories under a path: those of the path, and of any path that holds it
+  const holders = (repo: string) => [
+    ...new Set(
+      [...paths]
+        .filter(([p]) => p === repo || repo.startsWith(`${p}/`))
+        .flatMap(([, names]) => names)
+        .concat(all),
+    ),
+  ];
   const repositories: Record<string, Access> = {
     // anyone may pull. the longest pattern that matches a repository is the only one that
-    // applies, so what is read from the others is said again where they are narrower
-    "**": read,
+    // applies, so what is read from the others is said again where they are narrower, and each names
+    // the users of the paths that hold it (a user of `homelab` may push to `homelab/images`)
+    "**": {
+      ...read,
+      ...(all.length > 0 && { policies: [{ users: all, actions: push }] }),
+    },
     ...Object.fromEntries(
-      [...paths].map(([repo, names]) => [
-        `${repo}/**`,
-        {
-          ...read,
-          policies: [{ users: names, actions: ["read", "create", "update"] }],
-        },
-      ]),
+      [...paths]
+        .filter(([repo]) => repo !== everything)
+        .map(([repo]) => [
+          `${repo}/**`,
+          {
+            ...read,
+            policies: [{ users: holders(repo), actions: push }],
+          },
+        ]),
     ),
   };
   return { repositories };

@@ -1,0 +1,5 @@
+# trust the CA that signs the registry's certificate. the CA's certificate is the homelab's (see `just
+# certs`): `ca` is added when the configuration is rendered
+apiVersion: v1alpha1
+kind: RegistryTLSConfig
+name: registry.fiola.dev

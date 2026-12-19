@@ -62,8 +62,58 @@ describe("config", () => {
     assert.deepEqual(repositories["x/y/**"].policies?.[0].users, ["a", "b"]);
   });
 
+  test("lets a user of * push to every repository, including under narrower paths", () => {
+    const { repositories } = zotConfig({ me: "*", a: "x/y" }).http
+      .accessControl;
+    assert.deepEqual(repositories["**"].policies, [
+      { users: ["me"], actions: ["read", "create", "update"] },
+    ]);
+    assert.deepEqual(repositories["x/y/**"].policies?.[0].users, ["a", "me"]);
+    assert.deepEqual(Object.keys(repositories), ["**", "x/y/**"]);
+  });
+
+  test("lets a user of a path push to the paths under it, and not the other way", () => {
+    const { repositories } = zotConfig({
+      "homelab-images": "homelab",
+      bfiola: "homelab/images",
+      testing: "*",
+    }).http.accessControl;
+    const users = (key: string) => repositories[key].policies?.[0].users;
+    assert.deepEqual(users("**"), ["testing"]);
+    assert.deepEqual(users("homelab/**"), ["homelab-images", "testing"]);
+    assert.deepEqual(users("homelab/images/**"), [
+      "homelab-images",
+      "bfiola",
+      "testing",
+    ]);
+  });
+
+  test("keeps a path apart from one that only starts like it", () => {
+    const { repositories } = zotConfig({ a: "ho", b: "ho/me", c: "home" }).http
+      .accessControl;
+    assert.deepEqual(repositories["home/**"].policies?.[0].users, ["c"]);
+    assert.deepEqual(repositories["ho/me/**"].policies?.[0].users, ["a", "b"]);
+  });
+
+  test("lets a user push to several paths", () => {
+    const { repositories } = zotConfig({ a: ["x/y", "z"], b: "z" }).http
+      .accessControl;
+    assert.deepEqual(repositories["x/y/**"].policies?.[0].users, ["a"]);
+    assert.deepEqual(repositories["z/**"].policies?.[0].users, ["a", "b"]);
+    assert.deepEqual(Object.keys(repositories), ["**", "x/y/**", "z/**"]);
+  });
+
+  test("refuses a user with nowhere to push", () => {
+    assert.throws(() => zotConfig({ a: [] }), /a has no repository/);
+  });
+
+  test("lets only read where no user is of every repository", () => {
+    const { repositories } = zotConfig({ a: "x/y" }).http.accessControl;
+    assert.equal(repositories["**"].policies, undefined);
+  });
+
   test("refuses a path that is not a repository's", () => {
-    for (const bad of ["", "/x", "x/", "X", "x//y", "x/**", "x y"]) {
+    for (const bad of ["", "/x", "x/", "X", "x//y", "x/**", "x y", "**"]) {
       assert.throws(
         () => zotConfig({ a: bad }),
         /is not a repository path/,

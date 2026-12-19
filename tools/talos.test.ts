@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { loadTalos } from "./lib/talos/config.ts";
+import { createCa } from "./lib/certs/openssl.ts";
 import { render } from "./talos.ts";
 import { hasCommand } from "./lib/testing.ts";
 import { toYaml } from "./lib/yaml.ts";
@@ -13,6 +14,9 @@ const hasTalosctl = hasCommand("talosctl");
 
 const dirs: string[] = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+// the certificate of a CA made for the tests: talos checks that it is one
+const ca = (await createCa()).cert;
 
 // the real configuration of this repository, rendered with a throwaway secrets bundle
 describe(
@@ -27,8 +31,29 @@ describe(
     });
     const talos = loadTalos(join(import.meta.dirname, "../talos"));
 
+    test("every node trusts the homelab CA for the registry", async () => {
+      const configs = await render(talos, talos.nodes, secrets, ca);
+      for (const node of talos.nodes) {
+        const tls = configs[node.name].filter(
+          (d) => d.kind === "RegistryTLSConfig",
+        );
+        assert.deepEqual(
+          tls.map((d) => [d.name, d.ca]),
+          [["registry.fiola.dev", ca.trim()]],
+          node.name,
+        );
+      }
+    });
+
+    test("needs the CA, if the configuration trusts it", async () => {
+      await assert.rejects(
+        render(talos, talos.nodes, secrets),
+        /registry\.fiola\.dev trusts the homelab CA/,
+      );
+    });
+
     test("every node's configuration names the node and its disks", async () => {
-      const configs = await render(talos, talos.nodes, secrets);
+      const configs = await render(talos, talos.nodes, secrets, ca);
       for (const node of talos.nodes) {
         const docs = configs[node.name];
         assert.equal(
@@ -49,7 +74,7 @@ describe(
     });
 
     test("every node gets the shared configuration, and its profile's", async () => {
-      const configs = await render(talos, talos.nodes, secrets);
+      const configs = await render(talos, talos.nodes, secrets, ca);
       for (const node of talos.nodes) {
         const modules = configs[node.name]
           .filter((d) => d.kind === "KernelModuleConfig")
@@ -76,7 +101,7 @@ describe(
     });
 
     test("the control plane is generated for the control plane, and the workers' are not", async () => {
-      const configs = await render(talos, talos.nodes, secrets);
+      const configs = await render(talos, talos.nodes, secrets, ca);
       for (const node of talos.nodes) {
         assert.equal(configs[node.name][0].machine.type, node.role);
         assert.equal(
@@ -87,7 +112,7 @@ describe(
     });
 
     test("every node's configuration is one talos accepts", async () => {
-      const configs = await render(talos, talos.nodes, secrets);
+      const configs = await render(talos, talos.nodes, secrets, ca);
       for (const node of talos.nodes) {
         const file = join(dir, `${node.name}.yaml`);
         writeFileSync(file, toYaml(configs[node.name]));
