@@ -18,7 +18,10 @@ export const app: AppFunction = (h) => {
     data: "/data",
     cache: "/cache",
     dockerDevice: "/dev/docker-disk",
+    ca: "/ca",
   };
+  // the registry that jobs push to and pull from, whose certificate the homelab CA signs
+  const registry = "registry.fiola.dev";
 
   const ns = h.namespace({ privileged: true });
 
@@ -27,6 +30,9 @@ export const app: AppFunction = (h) => {
     "runner-secrets",
     runners.map((runner) => ({ key: runnerSecret(runner), from: "forgejo" })),
   );
+  const ca = ns.secrets("homelab-ca", [
+    { key: "crt", from: "ca", as: "ca.crt" },
+  ]);
   const scripts = ns.configMap(
     "runner-scripts",
     h.files("setup.sh", "runner.sh", "docker.sh"),
@@ -43,6 +49,7 @@ export const app: AppFunction = (h) => {
         certs: { memory: {} },
         data: { memory: {} },
         secrets: { secret: secrets.name },
+        ca: { secret: ca.name },
         scripts: {
           configMap: scripts.metadata.name,
           defaultMode: 0o555,
@@ -88,13 +95,18 @@ export const app: AppFunction = (h) => {
       .addContainer("docker", {
         image: "docker.io/docker:29.10.2-dind",
         cmd: ["sh", "/scripts/docker.sh"],
-        env: { DEVICE: paths.dockerDevice, DOCKER_TLS_CERTDIR: "/certs" },
+        env: {
+          DEVICE: paths.dockerDevice,
+          DOCKER_TLS_CERTDIR: "/certs",
+          CA_FILE: `${paths.ca}/ca.crt`,
+          REGISTRY: registry,
+        },
         resources: {
           requests: { cpu: "2", memory: "4Gi" },
           limits: { cpu: "6", memory: "16Gi" },
         },
         securityContext: { uid: 0, gid: 0, privileged: true },
-        volumeMounts: { certs: "/certs", scripts: "/scripts" },
+        volumeMounts: { ca: paths.ca, certs: "/certs", scripts: "/scripts" },
         volumeDevices: { docker: paths.dockerDevice },
       });
   }
