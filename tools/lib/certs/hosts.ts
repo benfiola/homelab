@@ -13,5 +13,6 @@ export const hosts: Record<string, Host> = {
   "living-room.ap": { sans: ["living-room.ap.fiola.dev"] },
   "office.ap": { sans: ["office.ap.fiola.dev"] },
   router: { sans: ["router.fiola.dev"] },
-  nas: { sans: ["nas.fiola.dev", "registry.fiola.dev"] },
+  nas: { sans: ["nas.fiola.dev"] },
+  registry: { sans: ["registry.fiola.dev"] },
 };

@@ -35,6 +35,10 @@ secrets *args:
 certs *args:
     node tools/certs.ts {{ args }}
 
+# the registry on the NAS: its configuration, and the tokens that publish to it (see tools/registry.ts): just registry config
+registry *args:
+    node tools/registry.ts {{ args }}
+
 # ready this machine for the cluster: pull secrets, write the talos and kube config (see tools/init.ts)
 init *args:
     node tools/init.ts {{ args }}

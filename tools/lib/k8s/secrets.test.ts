@@ -192,14 +192,21 @@ describe("generated secrets", () => {
     });
     assert.deepEqual(
       merged.spec.data.map((d: any) => d.secretKey),
-      ["apps", "generated-db-password", "generated-web-token"],
+      ["apps", "ca", "generated-db-password", "generated-web-token"],
     );
     assert.deepEqual(Object.keys(merged.spec.target.template.data), ["apps"]);
   });
 
-  test("with nothing generated, the merged Secret is the apps blob", () => {
+  test("the merged Secret has the ca file as the section ca, and won't if the apps file has one", () => {
     const [merged] = mergeGenerated(new Map());
-    assert.equal(merged.spec.data.length, 1);
+    const template: string = merged.spec.target.template.data.apps;
+    assert.match(template, /set \$apps "ca" \(fromYaml \(toString \.ca\)\)/);
+    assert.match(template, /hasKey \$apps "ca"/);
+  });
+
+  test("with nothing generated, the merged Secret is the apps and ca blobs", () => {
+    const [merged] = mergeGenerated(new Map());
+    assert.equal(merged.spec.data.length, 2);
   });
 });
 

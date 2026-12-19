@@ -44,14 +44,25 @@ just secrets push talos
 
 ### Certificates
 
-`just certs` manages the homelab CA: one root that devices trust, which signs the certificates for hosts that can't get one from the cluster. The CA lives in the `cert-manager` section of the `apps` secrets, so the cluster reads it like any other app's secrets.
+`just certs` manages the homelab CA: one root that devices trust, which signs the certificates for hosts that can't get one from the cluster. The CA is a secret of its own, `ca` (`~/.homelab/ca.yaml`), which the cluster reads too.
 
 ```sh
-just certs ca                  # make the CA (once), then: just secrets push apps
+just certs ca                  # make the CA (once), then: just secrets push ca
 just certs show > ca.crt       # the certificate to install on devices that should trust it
 just certs sign                # sign certificates for the hosts in tools/lib/certs/hosts.ts, into out/certs
 just certs status              # when the CA and the signed certificates expire
 ```
+
+### Registry
+
+`just registry` is for the zot registry that runs on the NAS. Anyone may pull from it, and each publish user pushes only to the repositories under its own path (`homelab-images` to `registry.fiola.dev:9500/homelab/images/*`).
+
+```sh
+just registry config               # print zot's config.json
+just registry token                # make new tokens, each with its htpasswd entry
+```
+
+Add a user and its path for each repository that builds images in `tools/lib/registry/users.ts`. Tokens are not kept: `token` prints each once, with its htpasswd entry: the token is for the repository's CI, and the entry is for the NAS. A lost token is replaced by making a new one. Retention only logs what it would remove until `config` is run with `--enforce-retention`.
 
 ## Apps
 

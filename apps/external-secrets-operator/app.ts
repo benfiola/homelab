@@ -8,6 +8,7 @@ import {
 } from "../../tools/lib/k8s/network-policy.ts";
 import {
   blobSecret,
+  caBlobSecret,
   credentialsSecret,
   esoNamespace,
   pusherServiceAccount,
@@ -15,6 +16,7 @@ import {
 } from "../../tools/lib/k8s/secrets.ts";
 import {
   appsSecret,
+  caSecret,
   organization,
   project,
 } from "../../tools/lib/secrets/bitwarden.ts";
@@ -133,6 +135,18 @@ export const app: AppFunction = async (h) => {
       refreshInterval: "1m",
       secretStoreRef: { kind: "SecretStore", name: "bitwarden" },
       target: { name: blobSecret },
+    },
+  });
+
+  ns.add({
+    apiVersion: "external-secrets.io/v1",
+    kind: "ExternalSecret",
+    metadata: { name: caBlobSecret },
+    spec: {
+      data: [{ remoteRef: { key: caSecret }, secretKey: caBlobSecret }],
+      refreshInterval: "1m",
+      secretStoreRef: { kind: "SecretStore", name: "bitwarden" },
+      target: { name: caBlobSecret },
     },
   });
 

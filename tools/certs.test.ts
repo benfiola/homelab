@@ -81,16 +81,8 @@ describe("the CA", () => {
 });
 
 const home = join(root, "home");
-const apps = join(home, "apps.yaml");
+const ca = join(home, "ca.yaml");
 const out = join(root, "out");
-const initial = `# the secrets apps read
-cert-manager:
-  # the token that dns challenges use
-  cloudflare-api-token: secret
-forgejo:
-  password: hunter2
-`;
-
 const certs = (args: string[]) =>
   new Promise<{ stdout: string; stderr: string; code: number }>((resolve) => {
     execFile(
@@ -109,40 +101,32 @@ describe("cli", () => {
     rmSync(home, { recursive: true, force: true });
     rmSync(out, { recursive: true, force: true });
     mkdirSync(home, { recursive: true, mode: 0o700 });
-    writeFileSync(apps, initial, { mode: 0o600 });
   });
 
-  test("makes the CA in the apps secrets, and leaves the rest as it was", async () => {
+  test("makes the CA in the ca secrets", async () => {
     const result = await certs(["ca"]);
     assert.equal(result.code, 0, result.stderr);
-    const text = readFileSync(apps, "utf-8");
-    assert.match(text, /^# the secrets apps read\n/);
-    assert.match(text, /# the token that dns challenges use/);
-    assert.match(text, /cloudflare-api-token: secret/);
-    assert.match(text, /forgejo:\n {2}password: hunter2/);
-    assert.match(text, /ca-crt: \|-?\n\s+-----BEGIN CERTIFICATE-----/);
-    assert.match(text, /ca-key: \|-?\n\s+-----BEGIN PRIVATE KEY-----/);
-    assert.equal(mode(apps), 0o600);
+    const text = readFileSync(ca, "utf-8");
+    assert.match(text, /^crt: \|-?\n\s+-----BEGIN CERTIFICATE-----/);
+    assert.match(text, /\nkey: \|-?\n\s+-----BEGIN PRIVATE KEY-----/);
+    assert.equal(mode(ca), 0o600);
     assert.match(result.stdout, /expires 2037-12-31/);
   });
 
   test("won't replace a CA", async () => {
     assert.equal((await certs(["ca"])).code, 0);
-    const before = readFileSync(apps, "utf-8");
+    const before = readFileSync(ca, "utf-8");
     const result = await certs(["ca"]);
     assert.equal(result.code, 1);
     assert.match(result.stderr, /has a CA already/);
-    assert.equal(readFileSync(apps, "utf-8"), before);
+    assert.equal(readFileSync(ca, "utf-8"), before);
   });
 
   test("signs the hosts, into a directory each, and reports their expiry", async () => {
     assert.equal((await certs(["ca"])).code, 0);
     const result = await certs(["sign", "nas", "--out", out]);
     assert.equal(result.code, 0, result.stderr);
-    assert.match(
-      result.stdout,
-      /^nas {2}nas\.fiola\.dev,registry\.fiola\.dev {2}2037-12-31/,
-    );
+    assert.match(result.stdout, /^nas {2}nas\.fiola\.dev {2}2037-12-31/);
     for (const file of ["tls.crt", "tls.key", "ca.crt"]) {
       assert.equal(existsSync(join(out, "nas", file)), true, file);
     }
@@ -186,10 +170,18 @@ describe("cli", () => {
     );
   });
 
-  test("needs the apps secrets", async () => {
-    rmSync(apps);
+  test("takes an empty file (as Bitwarden's new secret is) for no CA", async () => {
+    writeFileSync(ca, "", { mode: 0o600 });
+    assert.equal((await certs(["sign", "--out", out])).code, 1);
     const result = await certs(["ca"]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(readFileSync(ca, "utf-8"), /^crt:/);
+  });
+
+  test("won't use a file with half a CA", async () => {
+    writeFileSync(ca, "crt: x\n", { mode: 0o600 });
+    const result = await certs(["sign", "--out", out]);
     assert.equal(result.code, 1);
-    assert.match(result.stderr, /just secrets pull/);
+    assert.match(result.stderr, /needs both a crt and a key/);
   });
 });

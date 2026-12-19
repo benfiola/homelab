@@ -28,7 +28,7 @@ const bin = join(root, "bin");
 mkdirSync(bin);
 stub(
   "bws",
-  `process.stdout.write(JSON.stringify(["talos", "network", "apps"].map((key, i) => ({ id: "" + i, key, value: key + ": x\\n", projectId: "p" }))));`,
+  `process.stdout.write(JSON.stringify(["talos", "network", "apps", "ca"].map((key, i) => ({ id: "" + i, key, value: key + ": x\\n", projectId: "p" }))));`,
 );
 stub(
   "talosctl",

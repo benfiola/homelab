@@ -97,6 +97,7 @@ beforeEach(() => {
     talos: "talos: bundle\n",
     network: "wifi: {}\n",
     apps: "secrets: {}\n",
+    ca: "crt: x\n",
     other: "x",
   });
 });
@@ -134,7 +135,7 @@ describe("pull", () => {
     assert.equal(existsSync(join(home, "other.yaml")), false);
     assert.match(
       result.stdout,
-      /^talos {2}.*talos\.yaml\nnetwork {2}.*network\.yaml\napps {2}.*apps\.yaml\n$/,
+      /^talos {2}.*talos\.yaml\nnetwork {2}.*network\.yaml\napps {2}.*apps\.yaml\nca {2}.*ca\.yaml\n$/,
     );
   });
 
@@ -177,7 +178,7 @@ describe("pull", () => {
     assert.equal(result.code, 1);
     assert.match(
       result.stderr,
-      /no secret 'other' \(have: talos, network, apps\)/,
+      /no secret 'other' \(have: talos, network, apps, ca\)/,
     );
     assert.deepEqual(calls(), []);
   });

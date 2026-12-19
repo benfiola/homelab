@@ -20,6 +20,11 @@ export const credentialsSecret = "bitwarden-credentials";
 // the Secret holding the `apps` file, in the key of the same name
 export const blobSecret = "apps";
 
+// the same for the `ca` file: the CA's `crt` and `key`. it is no app's, but merged in as the
+// section `ca`, so that apps read it as they read the section of an app
+export const caBlobSecret = "ca";
+export const caSection = "ca";
+
 // the `apps` file with the generated values merged in, which PushSecrets read. refreshed quickly:
 // it's free
 const mergedSecret = "merged";
@@ -132,11 +137,11 @@ const generatedSecrets = (objects: Obj[]): GeneratedSecret[] =>
       key: o.metadata.annotations[generatedName],
     }));
 
-// sets each generated value in its app's section of the `apps` file, which fails if the file has
-// that key already
 const mergeTemplate = (generated: GeneratedSecret[]) =>
   [
     `{{- $apps := fromYaml (toString .${blobSecret}) -}}`,
+    `{{- if hasKey $apps "${caSection}" }}{{ mustRegexMatch "( ${caSection} is the CA, and in the apps file" "" }}{{ end -}}`,
+    `{{- $_ := set $apps "${caSection}" (fromYaml (toString .${caBlobSecret})) -}}`,
     ...generated.flatMap(({ secret, app, key }, i) => [
       `{{- $s${i} := index $apps "${app}" -}}`,
       `{{- if not $s${i} }}{{ $s${i} = dict }}{{ $_ := set $apps "${app}" $s${i} }}{{ end -}}`,
@@ -165,6 +170,10 @@ const mergedExternalSecret = (generated: GeneratedSecret[]): Obj => ({
       {
         secretKey: blobSecret,
         remoteRef: { key: blobSecret, property: blobSecret },
+      },
+      {
+        secretKey: caBlobSecret,
+        remoteRef: { key: caBlobSecret, property: caBlobSecret },
       },
       ...generated.map(({ secret, property }) => ({
         secretKey: secret,

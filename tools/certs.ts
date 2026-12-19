@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { Command, Option } from "commander";
-import { isMap, parseDocument, type Document } from "yaml";
 import { align, run } from "./lib/cli.ts";
 import { hosts } from "./lib/certs/hosts.ts";
 import {
@@ -18,66 +17,23 @@ import {
   signLeaf,
   type KeyPair,
 } from "./lib/certs/openssl.ts";
-import { readSecret, secretPath, writePrivate } from "./lib/secrets/local.ts";
+import {
+  caFile,
+  caOption,
+  caText,
+  readCa,
+  type CaOptions as Options,
+} from "./lib/secrets/ca.ts";
+import { writePrivate } from "./lib/secrets/local.ts";
 
 // the homelab CA: the one root that this machine's devices trust. its key and certificate are the
-// `cert-manager` section of the `apps` file, where the cluster reads them from (cert-manager's
-// `homelab-ca` issuer), and where this tool does
-
-const section = "cert-manager";
-const certKey = "ca-crt";
-const keyKey = "ca-key";
+// `ca` secret (`~/.homelab/ca.yaml`), which the cluster reads too (cert-manager's `homelab-ca`
+// issuer)
 
 const day = 24 * 60 * 60 * 1000;
 
-const appsOption = () =>
-  new Option(
-    "--apps <file>",
-    "the apps secrets, a yaml file (default: ~/.homelab/apps.yaml)",
-  ).env("APPS_SECRETS");
-
-interface Options {
-  apps?: string;
-}
-
-const appsFile = (o: Options) => {
-  const file = o.apps ?? secretPath("apps");
-  if (!existsSync(file)) {
-    throw new Error(
-      `no such secrets file: ${file} (run \`just secrets pull\`)`,
-    );
-  }
-  return file;
-};
-
-// the file as a document, which keeps the comments and layout of what isn't changed
-const readApps = (file: string): Document => {
-  const doc = parseDocument(readSecret(file));
-  if (doc.errors.length > 0) {
-    throw new Error(`${file}: ${doc.errors[0].message}`);
-  }
-  if (doc.contents !== null && !isMap(doc.contents)) {
-    throw new Error(`${file}: expected a yaml mapping`);
-  }
-  return doc;
-};
-
-const readCa = (doc: Document): KeyPair | undefined => {
-  const cert = doc.getIn([section, certKey]);
-  const key = doc.getIn([section, keyKey]);
-  if (cert === undefined && key === undefined) {
-    return undefined;
-  }
-  if (typeof cert !== "string" || typeof key !== "string") {
-    throw new Error(
-      `the ${section} section has one of ${certKey} and ${keyKey}, but not both`,
-    );
-  }
-  return { cert, key };
-};
-
 const requireCa = (file: string): KeyPair => {
-  const ca = readCa(readApps(file));
+  const ca = readCa(file);
   if (!ca) {
     throw new Error(`there is no CA in ${file} yet: run \`just certs ca\``);
   }
@@ -99,22 +55,19 @@ const program = new Command()
 program
   .command("ca")
   .description(
-    `make the CA, in the ${section} section of the apps secrets: push them after (just secrets push apps)`,
+    `make the CA, in the ca secrets: push them after (just secrets push ca)`,
   )
-  .addOption(appsOption())
+  .addOption(caOption())
   .action(async (o: Options) => {
-    const file = appsFile(o);
-    const doc = readApps(file);
-    if (readCa(doc)) {
+    const file = caFile(o);
+    if (readCa(file)) {
       throw new Error(
-        `${file} has a CA already. replacing it means trusting a new root on every device: remove ${certKey} and ${keyKey} from the ${section} section first, if that's what you want`,
+        `${file} has a CA already. replacing it means trusting a new root on every device: empty the file first, if that's what you want`,
       );
     }
     const ca = await createCa();
-    doc.setIn([section, certKey], ca.cert);
-    doc.setIn([section, keyKey], ca.key);
-    writePrivate(file, String(doc));
-    console.log(`wrote the CA to the ${section} section of ${file}`);
+    writePrivate(file, caText(ca));
+    console.log(`wrote the CA to ${file}`);
     console.log(`it expires ${left(await expiry(ca.cert))}`);
     console.log(
       "install its certificate (`just certs show`) on every device that should trust it",
@@ -126,9 +79,9 @@ program
   .description(
     "print the CA's certificate, for the devices that should trust it",
   )
-  .addOption(appsOption())
+  .addOption(caOption())
   .action((o: Options) => {
-    process.stdout.write(requireCa(appsFile(o)).cert);
+    process.stdout.write(requireCa(caFile(o)).cert);
   });
 
 program
@@ -137,7 +90,7 @@ program
     "sign a certificate for each host (or those named), into <out>/<host>: tls.crt, tls.key and ca.crt, replacing what is there",
   )
   .argument("[host...]", `default: ${Object.keys(hosts).join(", ")}`)
-  .addOption(appsOption())
+  .addOption(caOption())
   .option("--out <dir>", "where the certificates go", "out/certs")
   .action(async (given: string[], o: Options & { out: string }) => {
     const names = given.length ? given : Object.keys(hosts);
@@ -148,7 +101,7 @@ program
         );
       }
     }
-    const ca = requireCa(appsFile(o));
+    const ca = requireCa(caFile(o));
     const caExpiry = await expiry(ca.cert);
     const rows: string[][] = [];
     for (const name of names) {
@@ -183,10 +136,10 @@ program
 program
   .command("status")
   .description("when the CA expires, and the certificates signed into <out>")
-  .addOption(appsOption())
+  .addOption(caOption())
   .option("--out <dir>", "where the certificates were written", "out/certs")
   .action(async (o: Options & { out: string }) => {
-    const ca = requireCa(appsFile(o));
+    const ca = requireCa(caFile(o));
     const rows = [["ca", left(await expiry(ca.cert))]];
     for (const name of Object.keys(hosts)) {
       const file = join(o.out, name, "tls.crt");

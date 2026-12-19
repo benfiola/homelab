@@ -85,8 +85,8 @@ export const app: AppFunction = async (h) => {
 
   ns.secrets("secrets", ["cloudflare-api-token"]);
   ns.secrets("homelab-ca", [
-    { key: "ca-crt", as: "tls.crt" },
-    { key: "ca-key", as: "tls.key" },
+    { key: "crt", from: "ca", as: "tls.crt" },
+    { key: "key", from: "ca", as: "tls.key" },
   ]);
 
   const mixin = await ns.jsonnet("main.jsonnet");

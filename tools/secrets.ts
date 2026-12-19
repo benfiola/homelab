@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
 import { Command, Option } from "commander";
+import { existsSync } from "node:fs";
 import { align, run } from "./lib/cli.ts";
 import { capture } from "./lib/exec.ts";
+import { project } from "./lib/secrets/bitwarden.ts";
 import {
   readSecret,
   secretPath,
   tokenPath,
   writePrivate,
 } from "./lib/secrets/local.ts";
-import { project } from "./lib/secrets/bitwarden.ts";
 
 // each secret of the Bitwarden Secrets Manager project is a file, stored whole
 
-const names = ["talos", "network", "apps"];
+const names = ["talos", "network", "apps", "ca"];
 
 const name = (value: string) => {
   if (!names.includes(value)) {

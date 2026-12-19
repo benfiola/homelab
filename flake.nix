@@ -26,6 +26,7 @@
             packages =
               (builtins.attrValues lib.tools)
               ++ (with pkgs; [
+                apacheHttpd
                 curl
                 fluxcd
                 git
